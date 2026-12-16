@@ -2,7 +2,7 @@
 
 First checked on 2026-12-15 by reading the code and the V4 document; rows brought up to date on 2026-12-16 after the later work. Automated tests were run, but the apps have not been tried on real shop hardware.
 **Done** = there. **Partial** = some of it. **Missing** = not found.
-The app is now called ShopPilot on screens, windows and the server. Internal names (package, database file, native channels) still say xpertpos so existing data keeps working.
+The app is called ShopPilot throughout, including the package, database file and native channels.
 
 ## What changed from v2
 
@@ -102,7 +102,7 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 | Device limit by plan, owner can release a device | Done |
 | User and branch limits from the plan | Done (server refuses over the limit, with a clear message) |
 | Separate admin identity, Argon2id, mandatory authenticator code, lock-out | Done |
-| Super Admin web panel | Done: dashboard, payments queue, businesses, licences, devices, plans, support requests, audit. Not built: customer-data export |
+| Super Admin web panel | Done: dashboard, payments queue, businesses, licences, devices, plans, support requests, audit, and export of one shop's data (Super Admin only, with a reason, audited) |
 | Receipt after verification and refund records | Done (refunds are recorded in the panel; ShopPilot does not move money) |
 | Support requests | Done (shop sends, admin panel lists and closes them) |
 | Email the owner on approval or rejection | Done (needs the server's mail settings) |
@@ -124,3 +124,9 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 - Super Admin panel: decided, a separate React web app.
 - Licence terms the app must enforce: devices, users and branches per package, and what happens when a limit is reached.
 - Which offline oversell policy (permit and reconcile, reserve per device, or restrict).
+
+## Update 2026-12-16 (Stage 40)
+
+Closed since the check above: edit conflicts, offline report labelling, import templates, minimum app version, custom payment types, category-driven extras, per-feature Advanced switches, custom attributes, dated tax rates, date and number formats, device on stock movements, movement export, label sizes, background imports and exports, private file storage, metrics and error alerts, performance tests, admin alerts and recovery, and the threat model, incident, recovery, help and release-note documents. Details and limits are in DEVELOPMENT_STATUS.md, Stage 40.
+
+The shop app in the web browser is also built (limits in RELEASE.md, section 7). Owner items (hosting, signing, real-device tests, legal review, penetration test) are in RELEASE.md.

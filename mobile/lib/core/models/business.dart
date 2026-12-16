@@ -36,6 +36,18 @@ class Business {
   final String? receiptHeader;
   final bool receiptShowLogo;
   final bool receiptShowCashier;
+  final List<String> paymentTypes;
+  final List<String> features;
+  final double? nextTaxRate;
+  final DateTime? nextTaxFrom;
+  final String dateFormat;
+  final String numberFormat;
+
+  /// Whether an extra is shown: all of them in Advanced mode, the chosen ones in Simple mode.
+  bool has(String feature) => advancedMode || features.contains(feature);
+
+  /// The shop's rate today: a scheduled rate takes over from its start date.
+  double get currentTaxRate => nextTaxRate != null && nextTaxFrom != null && !nextTaxFrom!.isAfter(DateTime.now()) ? nextTaxRate! : taxRate;
 
   Business({
     required this.id,
@@ -72,6 +84,12 @@ class Business {
     this.receiptHeader,
     this.receiptShowLogo = true,
     this.receiptShowCashier = true,
+    this.paymentTypes = const [],
+    this.features = const [],
+    this.nextTaxRate,
+    this.nextTaxFrom,
+    this.dateFormat = 'YMD',
+    this.numberFormat = 'PLAIN',
   });
 
   factory Business.fromJson(Map<String, dynamic> json) => Business(
@@ -109,5 +127,11 @@ class Business {
         receiptHeader: json['receiptHeader'],
         receiptShowLogo: json['receiptShowLogo'] ?? true,
         receiptShowCashier: json['receiptShowCashier'] ?? true,
+        paymentTypes: [for (final p in (json['paymentTypes'] as List?) ?? []) p as String],
+        features: [for (final f in (json['features'] as List?) ?? []) f as String],
+        nextTaxRate: json['nextTaxRate'] == null ? null : toNum(json['nextTaxRate']),
+        nextTaxFrom: json['nextTaxFrom'] == null ? null : DateTime.tryParse(json['nextTaxFrom']),
+        dateFormat: json['dateFormat'] ?? 'YMD',
+        numberFormat: json['numberFormat'] ?? 'PLAIN',
       );
 }

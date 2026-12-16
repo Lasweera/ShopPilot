@@ -1,4 +1,4 @@
-package com.example.xpertpos
+package com.example.shoppilot
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -16,8 +16,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xpertpos/printer").setMethodCallHandler(printers::handle)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xpertpos/voice").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shoppilot/printer").setMethodCallHandler(printers::handle)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shoppilot/voice").setMethodCallHandler { call, result ->
             if (call.method != "listen") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -34,7 +34,7 @@ class MainActivity : FlutterActivity() {
                 result.error("none", "This phone has no voice input. Install or turn on Google voice typing.", null)
             }
         }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xpertpos/files").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shoppilot/files").setMethodCallHandler { call, result ->
             if (call.method != "pick") {
                 result.notImplemented()
                 return@setMethodCallHandler

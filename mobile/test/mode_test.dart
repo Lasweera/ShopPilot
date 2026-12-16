@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/models/business.dart';
-import 'package:xpertpos/features/home/destinations.dart';
+import 'package:shoppilot/core/models/business.dart';
+import 'package:shoppilot/features/home/destinations.dart';
 
 void main() {
   test('Simple mode hides advanced places but keeps the helpers', () {

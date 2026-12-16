@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:uuid/uuid.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -65,6 +66,7 @@ class ApiClient {
   }
 
   String get deviceName {
+    if (kIsWeb) return 'Web browser';
     final system = Platform.operatingSystem;
     final name = '${system[0].toUpperCase()}${system.substring(1)}';
     try {
@@ -146,6 +148,7 @@ class ApiClient {
       if (token != null) {
         headers['Authorization'] = 'Bearer $token';
         headers['X-Device-Id'] = await deviceId();
+        headers['X-App-Version'] = ApiConfig.appVersion;
         headers['X-Device-Name'] = deviceName;
       headers['X-Device-Time'] = '${DateTime.now().millisecondsSinceEpoch}';
       }
@@ -168,6 +171,27 @@ class ApiClient {
     final result = _handle(response, isAuthRequest: auth);
     if (_moveCash.hasMatch(path)) onCashChanged?.call();
     return result;
+  }
+
+  /// Runs a long import or export on the server in the background and waits for its answer,
+  /// so a slow one is not cut off by the request timeout.
+  Future<dynamic> inBackground(String path, {Map<String, dynamic>? body, Map<String, String>? query, Duration every = const Duration(seconds: 2)}) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}$path').replace(queryParameters: query);
+    final response = await _send(() async {
+      final headers = {...await _headers(), 'X-Background': '1'};
+      return (body == null ? http.get(uri, headers: headers) : http.post(uri, headers: headers, body: jsonEncode(body))).timeout(const Duration(seconds: 90));
+    });
+    final started = _handle(response);
+    // A server from before background jobs just answers with the result.
+    if (started is! Map || started['jobId'] == null) return started;
+    final until = DateTime.now().add(const Duration(minutes: 30));
+    while (DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(every);
+      final job = await get('/jobs/${started['jobId']}');
+      if (job['status'] == 'DONE') return job['result'];
+      if (job['status'] == 'FAILED') throw ApiException(400, job['error'] as String? ?? 'It could not be finished. Try again.');
+    }
+    throw ApiException(0, 'This is taking longer than expected. Check again in a while.');
   }
 
   /// For a body already written as JSON that may take a long while to apply.

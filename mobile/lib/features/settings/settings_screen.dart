@@ -1,3 +1,4 @@
+import '../widgets/form_sheet.dart';
 import '../../core/api/api_client.dart';
 import '../pos/pos_provider.dart';
 import '../auth/account_security.dart';
@@ -293,6 +294,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  static const _extras = {
+    'specialOrders': 'Special orders',
+    'transfers': 'Places and stock transfers',
+    'stockValue': 'Stock value',
+    'wholesaleTax': 'Wholesale prices and tax per product',
+    'variantsBundles': 'Bundles',
+    'units': 'Selling in other units, such as a box',
+    'customerCredit': 'Customer groups and credit terms',
+  };
+
+  // What each kind of shop usually uses. Switched on with one tap, and each can be turned off again.
+  static const _kindExtras = {
+    'GROCERY': ['units'],
+    'CLOTHING': ['variantsBundles'],
+    'ELECTRONICS': ['specialOrders', 'stockValue'],
+    'HARDWARE': ['units', 'wholesaleTax', 'customerCredit'],
+    'COSMETICS': ['variantsBundles'],
+    'STATIONERY': ['variantsBundles', 'wholesaleTax'],
+  };
+
+  Future<void> _chooseExtras() async {
+    final provider = context.read<BusinessProvider>();
+    final chosen = {...?provider.business?.features};
+    await showFormSheet(
+      context,
+      (_) => StatefulBuilder(
+        builder: (_, setSheet) => FormSheet(
+          title: tr('Extras to show'),
+          onSave: () => provider.update(money: {'features': chosen.toList()}),
+          children: [
+            Text(tr('Simple mode hides these. Switch on only the ones this shop uses; nothing is lost when one is off.'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            for (final e in _extras.entries)
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr(e.value)), value: chosen.contains(e.key), onChanged: (v) => setSheet(() => v ? chosen.add(e.key) : chosen.remove(e.key))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _paymentTypes() async {
+    final provider = context.read<BusinessProvider>();
+    final types = [...?provider.business?.paymentTypes];
+    final name = TextEditingController();
+    void add(StateSetter setSheet) {
+      final t = name.text.trim();
+      if (t.isEmpty || types.length >= 12 || types.any((x) => x.toLowerCase() == t.toLowerCase())) return;
+      setSheet(() => types.add(t));
+      name.clear();
+    }
+
+    await showFormSheet(
+      context,
+      (_) => StatefulBuilder(
+        builder: (_, setSheet) => FormSheet(
+          title: tr('Your payment types'),
+          onSave: () {
+            add(setSheet);
+            return provider.update(money: {'paymentTypes': types});
+          },
+          children: [
+            Text(tr('Cash, card and bank transfer are always there. Add any other way customers pay you, such as a cheque or a QR code. They count as Other in the till count.'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            for (final t in types) ListTile(contentPadding: EdgeInsets.zero, title: Text(t), trailing: IconButton(tooltip: tr('Remove'), icon: const Icon(LucideIcons.x, size: 18), onPressed: () => setSheet(() => types.remove(t)))),
+            TextFormField(controller: name, maxLength: 30, decoration: InputDecoration(labelText: tr('New payment type'), counterText: '', suffixIcon: IconButton(tooltip: tr('Add'), icon: const Icon(LucideIcons.plus), onPressed: () => add(setSheet))), onFieldSubmitted: (_) => add(setSheet)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _formats() async {
+    final provider = context.read<BusinessProvider>();
+    var date = provider.business?.dateFormat ?? 'YMD';
+    var number = provider.business?.numberFormat ?? 'PLAIN';
+    await showFormSheet(
+      context,
+      (_) => StatefulBuilder(
+        builder: (_, setSheet) => FormSheet(
+          title: tr('Dates and numbers'),
+          onSave: () => provider.update(money: {'dateFormat': date, 'numberFormat': number}),
+          children: [
+            Text(tr('Dates'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            FilterChips<String>(options: const {'YMD': '2026-12-31', 'DMY': '31/12/2026', 'MDY': '12/31/2026'}, selected: date, onSelected: (v) => setSheet(() => date = v)),
+            Text(tr('Amounts'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            FilterChips<String>(options: const {'PLAIN': '12500.00', 'COMMA': '12,500.00'}, selected: number, onSelected: (v) => setSheet(() => number = v)),
+          ],
+        ),
+      ),
+    );
+  }
+
   static const _shopKinds = {
     'GROCERY': 'Grocery or convenience',
     'CLOTHING': 'Clothing or footwear',
@@ -313,23 +404,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (picked == null) return;
     try {
       await provider.setProfile(category: picked);
-      // Some kinds of shop use controls that Simple mode hides: offer to show them.
-      const needs = {
-        'ELECTRONICS': 'serial numbers and warranty',
-        'CLOTHING': 'sizes and colours',
-        'HARDWARE': 'selling by the box or by length',
-        'COSMETICS': 'sizes, shades and expiry dates',
-      };
-      if (needs.containsKey(picked) && !(provider.business?.advancedMode ?? false) && mounted) {
+      // Some kinds of shop use extras that Simple mode hides: offer to show just those.
+      final have = provider.business?.features ?? const <String>[];
+      final missing = [for (final f in _kindExtras[picked] ?? const <String>[]) if (!have.contains(f)) f];
+      if (missing.isNotEmpty && !(provider.business?.advancedMode ?? false) && mounted) {
         final yes = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text(tr('Turn on Advanced mode?')),
-            content: Text(tr('A {0} shop usually needs {1}. Advanced mode shows those controls. You can turn it off again; nothing is lost.', [tr(_shopKinds[picked]!).toLowerCase(), tr(needs[picked]!)])),
+            title: Text(tr('Show what this kind of shop uses?')),
+            content: Text(tr('These are usually useful here: {0}. You can switch each one off again under Extras to show.', [missing.map((f) => tr(_extras[f]!)).join(', ')])),
             actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Not now'))), TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Turn on')))],
           ),
         );
-        if (yes == true) await provider.setMode(advanced: true);
+        if (yes == true) await provider.update(money: {'features': [...have, ...missing]});
       }
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : tr('Changing this needs a connection.'))));
@@ -470,6 +557,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: business?.advancedMode ?? false,
                   onChanged: business == null ? null : (v) => _setMode(advanced: v, ai: v ? null : false),
                 ),
+                if (business != null && !business.advancedMode) ...[
+                  const Divider(height: 1),
+                  ListTile(title: Text(tr('Extras to show')), subtitle: Text(tr('Switch on single Advanced features without the rest')), trailing: const Icon(LucideIcons.chevronRight), onTap: _chooseExtras),
+                ],
+                if (business != null) ...[
+                  const Divider(height: 1),
+                  ListTile(title: Text(tr('Your payment types')), subtitle: Text(business.paymentTypes.isEmpty ? tr('Such as a cheque or a QR code') : business.paymentTypes.join(', ')), trailing: const Icon(LucideIcons.chevronRight), onTap: _paymentTypes),
+                  const Divider(height: 1),
+                  ListTile(title: Text(tr('Dates and numbers')), trailing: const Icon(LucideIcons.chevronRight), onTap: _formats),
+                ],
                 if (business?.advancedMode ?? false) ...[
                   const Divider(height: 1),
                   Padding(

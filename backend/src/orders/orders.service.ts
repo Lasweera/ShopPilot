@@ -1,3 +1,4 @@
+import { currentTaxRate } from '../common/tax';
 import { withRoleLimits } from '../staff/role-limits';
 import { customerBalance } from '../customers/customers.service';
 import { ApprovalType, Prisma } from '@prisma/client';
@@ -246,7 +247,7 @@ export class OrdersService {
           shiftId: shift?.id,
           branchId: user.branchId,
           deviceName: user.deviceName,
-          payments: { create: dto.payments.map((p) => ({ method: p.method, amount: p.amount })) },
+          payments: { create: dto.payments.map((p) => ({ method: p.method, amount: p.amount, label: p.method === 'OTHER' ? p.label?.trim() || null : null })) },
         },
         include: SALE_INCLUDE,
       });
@@ -341,7 +342,7 @@ export class OrdersService {
         unitPrice,
         discount,
         total: money(gross - discount),
-        taxRate: Number(item?.taxRate ?? business.taxRate),
+        taxRate: Number(item?.taxRate ?? currentTaxRate(business)),
         serials: item?.trackSerial ? serials : [],
       };
     });

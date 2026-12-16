@@ -64,7 +64,7 @@ class _CustomerFormState extends State<_CustomerForm> {
 
   /// Groups and credit terms are Advanced options. A customer that already has
   /// them keeps them on show, so nothing is hidden that is in use.
-  bool get _extras => (context.read<BusinessProvider>().business?.advancedMode ?? false) || _groupId != null || _limit.text.isNotEmpty || _days.text.isNotEmpty;
+  bool get _extras => (context.read<BusinessProvider>().business?.has('customerCredit') ?? false) || _groupId != null || _limit.text.isNotEmpty || _days.text.isNotEmpty;
 
   Future<void> _save() async {
     final api = context.read<ApiClient>();

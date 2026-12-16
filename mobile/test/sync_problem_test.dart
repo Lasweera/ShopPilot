@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/local_database.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
-import 'package:xpertpos/features/business/business_provider.dart';
-import 'package:xpertpos/features/sync/sync_problem.dart';
-import 'package:xpertpos/features/sync/sync_status_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/local_database.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
+import 'package:shoppilot/features/business/business_provider.dart';
+import 'package:shoppilot/features/sync/sync_problem.dart';
+import 'package:shoppilot/features/sync/sync_status_screen.dart';
 
 class Api extends ApiClient {
   @override

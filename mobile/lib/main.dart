@@ -32,11 +32,11 @@ Future<void> main() async {
   });
   WidgetsFlutterBinding.ensureInitialized();
   await setUpDesktopDatabase();
-  loadLanguage().whenComplete(() => runApp(const XpertPosApp()));
+  loadLanguage().whenComplete(() => runApp(const ShopPilotApp()));
 }
 
-class XpertPosApp extends StatelessWidget {
-  const XpertPosApp({super.key});
+class ShopPilotApp extends StatelessWidget {
+  const ShopPilotApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +116,11 @@ class _StartupGateState extends State<_StartupGate> {
     await context.read<ConnectivityProvider>().start();
     await context.read<SyncService>().refreshCounts();
     final hasSession = await context.read<AuthProvider>().tryRestoreSession();
-    if (mounted) setState(() => _hasSession = hasSession);
+    if (!mounted) return;
+    setState(() => _hasSession = hasSession);
+    // Work left over from last time goes now; otherwise it would wait for the connection to drop and come back.
+    final sync = context.read<SyncService>();
+    if (hasSession && context.read<ConnectivityProvider>().isOnline && sync.pendingCount > 0) sync.syncNow();
   }
 
   @override

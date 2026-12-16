@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Max, MaxLength, Min, ValidateNested, IsIn } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsNotEmpty, IsNumber, IsObject,
+  IsOptional, IsPositive, IsString, IsUUID, Max, MaxLength, Min, ValidateNested, IsIn } from 'class-validator';
 
 export class ComponentDto {
   @IsUUID()
@@ -132,6 +133,11 @@ export class CreateItemDto {
   @ArrayMaxSize(10)
   @IsString({ each: true })
   extraBarcodes?: string[];
+
+  // The shop's own details: { "Material": "Cotton" }.
+  @IsOptional()
+  @IsObject()
+  attributes?: Record<string, string>;
 
   @IsNumber()
   @IsPositive()

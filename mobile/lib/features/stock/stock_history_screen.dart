@@ -1,3 +1,5 @@
+import '../../core/format.dart';
+import '../../core/csv.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +43,27 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     }
   }
 
+  bool _exporting = false;
+
+  Future<void> _export(bool excel) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _exporting = true);
+    try {
+      final rows = await context.read<ApiClient>().inBackground('/stock/movements', query: {'all': '1'}) as List;
+      final table = <List<Object?>>[
+        [tr('Date'), tr('Product'), tr('Batch'), tr('Type'), tr('Change'), tr('Reason'), tr('By'), tr('Device')],
+        for (final m in [for (final r in rows) StockMovement.fromJson(Map<String, dynamic>.from(r))])
+          [AppFormat.dateTime(m.createdAt), m.itemName, m.batchNumber, m.label, m.quantity, m.reason ?? '', m.userName ?? '', m.deviceName ?? ''],
+      ];
+      if (!mounted) return;
+      await (excel ? exportXlsx(context, 'stock-movements', table) : exportCsv(context, 'stock-movements', table));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : tr('Exporting needs a connection.'))));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   String _when(DateTime d) {
     final t = d.toLocal();
     return '${t.day}/${t.month} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -52,7 +75,16 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     Widget change(StockMovement m) => Text(m.change, style: TextStyle(fontWeight: FontWeight.w600, color: m.quantity > 0 ? AppColors.success : AppColors.ink, fontFeatures: tabularFigures));
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Stock history'))),
+      appBar: AppBar(title: Text(tr('Stock history')), actions: [
+        if (_rows?.isNotEmpty ?? false)
+          PopupMenuButton<bool>(
+            tooltip: tr('Export'),
+            enabled: !_exporting,
+            icon: const Icon(LucideIcons.download),
+            onSelected: _export,
+            itemBuilder: (_) => const [PopupMenuItem(value: true, child: Text('XLSX')), PopupMenuItem(value: false, child: Text('CSV'))],
+          ),
+      ]),
       body: _error != null
           ? ErrorState(message: _error!, onRetry: _load)
           : _rows == null
@@ -76,11 +108,12 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                               TableColumn(tr('Type'), (m) => Text(m.label)),
                               TableColumn(tr('Reason'), (m) => Text(m.reason ?? '—'), flex: 3),
                               TableColumn(tr('By'), (m) => Text(m.userName ?? '—')),
+                              TableColumn(tr('Device'), (m) => Text(m.deviceName ?? '—')),
                               TableColumn(tr('Change'), change, numeric: true, flex: 1),
                             ],
                             card: (m) => ListRowCard(
                               title: m.itemName,
-                              subtitle: [m.label, if (m.reason != null) m.reason!, _when(m.createdAt), if (m.userName != null) m.userName!].join(' · '),
+                              subtitle: [m.label, if (m.reason != null) m.reason!, _when(m.createdAt), if (m.userName != null) m.userName!, if (m.deviceName != null) m.deviceName!].join(' · '),
                               trailing: change(m),
                             ),
                           ),

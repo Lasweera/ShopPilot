@@ -16,6 +16,9 @@ class SyncProblem {
 SyncProblem explainSyncError(String? raw) {
   final text = (raw ?? '').trim();
   final t = text.toLowerCase();
+  if (t.contains('changed on another device')) {
+    return SyncProblem(text, tr('Send yours anyway to replace their change, or discard yours to keep theirs.'), retryHelps: false);
+  }
   if (t.contains('has not synced')) {
     return SyncProblem(tr('It depends on something made offline that has not reached the server yet.'), tr('Send the waiting items first, then try this one again.'));
   }

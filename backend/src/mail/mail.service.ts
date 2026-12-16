@@ -13,7 +13,7 @@ export class MailService {
     const port = this.config.get<string>('SMTP_PORT');
     const user = this.config.get<string>('SMTP_USER');
     const pass = this.config.get<string>('SMTP_PASS');
-    this.fromAddress = this.config.get<string>('SMTP_FROM') || user || 'no-reply@xpertpos.local';
+    this.fromAddress = this.config.get<string>('SMTP_FROM') || user || 'no-reply@shoppilot.local';
 
     if (!host || !port || !user || !pass) {
       this.logger.warn('SMTP not configured (SMTP_HOST/PORT/USER/PASS) - invite emails will not be sent. See .env.example.');

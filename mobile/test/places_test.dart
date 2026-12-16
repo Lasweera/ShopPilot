@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/inventory_batch.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/inventory/inventory_provider.dart';
-import 'package:xpertpos/features/inventory/places_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/inventory_batch.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/inventory/inventory_provider.dart';
+import 'package:shoppilot/features/inventory/places_screen.dart';
 
 class FakeApi extends ApiClient {
   final patched = <(String, Map<String, dynamic>)>[];

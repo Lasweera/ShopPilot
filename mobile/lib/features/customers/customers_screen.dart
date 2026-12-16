@@ -82,7 +82,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
               if (mounted) _load();
             },
           ),
-        if (context.watch<AuthProvider>().role != 'CASHIER' && (context.watch<BusinessProvider>().business?.advancedMode ?? false))
+        if (context.watch<AuthProvider>().role != 'CASHIER' && (context.watch<BusinessProvider>().business?.has('customerCredit') ?? false))
           IconButton(tooltip: tr('Customer groups'), icon: const Icon(LucideIcons.usersRound), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupsScreen()))),
       ]),
       floatingActionButton: FloatingActionButton.extended(onPressed: _add, icon: const Icon(LucideIcons.plus), label: Text(tr('Add customer'))),

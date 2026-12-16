@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/special_order.dart';
-import 'package:xpertpos/features/special_orders/special_orders_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/special_order.dart';
+import 'package:shoppilot/features/special_orders/special_orders_screen.dart';
 
 void main() {
   final json = {

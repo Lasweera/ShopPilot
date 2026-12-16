@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/models/item.dart';
-import 'package:xpertpos/features/helpers/shelf_gap_page.dart';
-import 'package:xpertpos/features/home/destinations.dart';
+import 'package:shoppilot/core/models/item.dart';
+import 'package:shoppilot/features/helpers/shelf_gap_page.dart';
+import 'package:shoppilot/features/home/destinations.dart';
 
 void main() {
   final tea = Item(id: 't', name: 'Tea', basePrice: 100, minStock: 5);

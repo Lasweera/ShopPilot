@@ -11,7 +11,7 @@ class ApiException implements Exception {
   /// True when the server didn't actually refuse the request (it's waking
   /// up, broken, rate limiting, or the token expired), so the same request
   /// can succeed later and is safe to queue.
-  bool get isRetryable => statusCode >= 500 || statusCode == 401 || statusCode == 408 || statusCode == 429;
+  bool get isRetryable => statusCode >= 500 || statusCode == 401 || statusCode == 408 || statusCode == 426 || statusCode == 429;
 
   @override
   String toString() => message;

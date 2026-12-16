@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/business.dart';
@@ -21,6 +22,8 @@ Future<void> showMoneySettings(BuildContext context, Business business) async {
   final digits = TextEditingController(text: '${business.invoiceDigits}');
   final next = TextEditingController(text: '${business.nextInvoiceNumber}');
   var inclusive = business.taxInclusive;
+  final nextRate = TextEditingController(text: business.nextTaxRate == null ? '' : fmtQty(business.nextTaxRate!));
+  var nextFrom = business.nextTaxFrom?.toLocal();
   var rounding = business.cashRounding;
   final provider = context.read<BusinessProvider>();
   final pos = context.read<PosProvider>();
@@ -36,6 +39,8 @@ Future<void> showMoneySettings(BuildContext context, Business business) async {
             'taxName': taxName.text.trim(),
             'taxRate': double.parse(taxRate.text),
             'taxInclusive': inclusive,
+            'nextTaxRate': nextFrom == null ? null : double.tryParse(nextRate.text),
+            'nextTaxFrom': double.tryParse(nextRate.text) == null ? null : nextFrom?.toUtc().toIso8601String(),
             'cashRounding': rounding,
             'invoicePrefix': prefix.text.trim(),
             'invoiceDigits': int.parse(digits.text.trim()),
@@ -55,6 +60,34 @@ Future<void> showMoneySettings(BuildContext context, Business business) async {
               return n == null || n < 0 || n > 100 ? tr('0 to 100') : null;
             },
           ),
+          TextFormField(
+            controller: nextRate,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: tr('New rate from a date (optional)'), helperText: tr('For a tax change you know is coming. Sales before the date keep the old rate.')),
+            validator: (v) {
+              if ((v ?? '').trim().isEmpty) return null;
+              final n = double.tryParse(v!);
+              if (n == null || n < 0 || n > 100) return tr('0 to 100');
+              return nextFrom == null ? tr('Choose the date it starts') : null;
+            },
+          ),
+          Row(children: [
+            OutlinedButton(
+              onPressed: () async {
+                final picked = await showDatePicker(context: sheetContext, initialDate: nextFrom ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2100));
+                if (picked != null) setState(() => nextFrom = picked);
+              },
+              child: Text(nextFrom == null ? tr('Starts on…') : tr('Starts on {0}', [AppFormat.date(nextFrom!)])),
+            ),
+            if (nextFrom != null || nextRate.text.isNotEmpty)
+              TextButton(
+                onPressed: () => setState(() {
+                  nextFrom = null;
+                  nextRate.clear();
+                }),
+                child: Text(tr('Cancel the change')),
+              ),
+          ]),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Shelf prices already include tax')), value: inclusive, onChanged: (v) => setState(() => inclusive = v)),
           Text(tr('Round bill totals to'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
           FilterChips<double>(options: _roundingSteps, selected: rounding, onSelected: (v) => setState(() => rounding = v)),

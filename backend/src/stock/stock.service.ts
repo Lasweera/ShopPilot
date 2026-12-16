@@ -32,14 +32,17 @@ export class StockService {
     return { applied: lines.length };
   }
 
-  async movements(businessId: string, itemId?: string) {
+  async movements(businessId: string, itemId?: string, all = false) {
     const rows = await this.prisma.stockMovement.findMany({
       where: { businessId, ...(itemId ? { itemId } : {}) },
       include: { item: { select: { name: true } }, user: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      // An export wants the whole history; the screen wants the recent part.
+      take: all ? 50000 : 200,
     });
-    return rows.map(({ item, user, ...m }) => ({ ...m, itemName: item.name, userName: user?.name ?? null }));
+    const devices = await this.prisma.device.findMany({ where: { businessId, id: { in: [...new Set(rows.flatMap((r) => r.deviceId ?? []))] } }, select: { id: true, name: true } });
+    const names = new Map(devices.map((d) => [d.id, d.name]));
+    return rows.map(({ item, user, ...m }) => ({ ...m, itemName: item.name, userName: user?.name ?? null, deviceName: m.deviceId ? (names.get(m.deviceId) ?? null) : null }));
   }
 
   private seen(businessId: string, clientRef: string) {

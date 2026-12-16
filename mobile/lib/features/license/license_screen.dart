@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../auth/account_security.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -120,7 +121,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
             TextFormField(controller: reference, maxLength: 80, decoration: InputDecoration(labelText: tr('Bank reference or transaction number'), counterText: ''), validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null),
             OutlinedButton.icon(
               onPressed: () async {
-                final source = Platform.isAndroid || Platform.isIOS ? ImageSource.camera : ImageSource.gallery;
+                final source = !kIsWeb && (Platform.isAndroid || Platform.isIOS) ? ImageSource.camera : ImageSource.gallery;
                 final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 70);
                 if (file != null) photo = base64Encode(await file.readAsBytes());
                 setSheet(() {});

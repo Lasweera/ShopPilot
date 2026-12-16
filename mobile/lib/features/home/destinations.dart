@@ -59,7 +59,7 @@ enum Destination {
 
   /// Whether this shop's mode and settings show the place at all.
   bool shownIn(Business? b) => switch (this) {
-        specialOrders => b?.advancedMode ?? false,
+        specialOrders => b?.has('specialOrders') ?? false,
         _ => true,
       };
 

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/license/ed25519.dart';
-import 'package:xpertpos/core/license/license.dart';
+import 'package:shoppilot/core/license/ed25519.dart';
+import 'package:shoppilot/core/license/license.dart';
 
 List<int> hex(String s) => [for (var i = 0; i < s.length; i += 2) int.parse(s.substring(i, i + 2), radix: 16)];
 

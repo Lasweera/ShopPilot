@@ -1,7 +1,9 @@
+import { openFile } from '../common/files';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import { MailService } from '../mail/mail.service';
+import { BusinessService } from '../business/business.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { claimsFor } from '../license/license.service';
 import { signLicense } from '../license/keys';
@@ -25,6 +27,7 @@ export class AdminService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private mail: MailService,
+    private shops: BusinessService,
   ) {}
 
   async login(email: string, password: string, code: string, ip?: string) {
@@ -41,12 +44,27 @@ export class AdminService {
         data: { failedLogins: failed, ...(failed >= LOCK_AFTER ? { lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000), failedLogins: 0 } : {}) },
       });
       await this.log({ id: admin.id, email: admin.email, role: admin.role, ip }, 'LOGIN_FAILED');
+      if (failed >= LOCK_AFTER) await this.alert(admin, ip, 'ACCOUNT_LOCKED', `${LOCK_AFTER} wrong tries in a row. The account is locked for ${LOCK_MINUTES} minutes.`);
       throw new UnauthorizedException('Wrong email, password or code');
     }
     await this.prisma.adminUser.update({ where: { id: admin.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
+    // Unusual: this admin has signed in before, but never from this address.
+    const before = await this.prisma.adminAudit.findFirst({ where: { adminId: admin.id, action: 'LOGIN' }, select: { id: true } });
+    if (before && ip && !(await this.prisma.adminAudit.findFirst({ where: { adminId: admin.id, action: 'LOGIN', ip }, select: { id: true } }))) {
+      await this.alert(admin, ip, 'UNUSUAL_LOGIN', 'A sign-in from an address this account has not used before.');
+    }
     await this.log({ id: admin.id, email: admin.email, role: admin.role, ip }, 'LOGIN');
     const token = await this.jwt.signAsync({ sub: admin.id, role: admin.role, email: admin.email, aud: 'admin' });
     return { token, admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role } };
+  }
+
+  /** Writes the event to the audit trail and emails the account holder and every Super Admin. */
+  private async alert(admin: { id: string; email: string; role: string }, ip: string | undefined, action: string, what: string) {
+    await this.log({ id: admin.id, email: admin.email, role: admin.role, ip }, action, admin.email, what);
+    const supers = await this.prisma.adminUser.findMany({ where: { role: 'SUPER_ADMIN', isActive: true }, select: { email: true } });
+    const text = `${what}\n\nAccount: ${admin.email}\nAddress: ${ip ?? 'unknown'}\nTime: ${new Date().toISOString()}\n\nIf this was not expected, reset the account on the server: node scripts/admin.js reset-admin ${admin.email}`;
+    // Not awaited: a slow mail server must not hold up the sign-in.
+    for (const to of new Set([admin.email, ...supers.map((s) => s.email)])) void this.mail.send(to, `ShopPilot admin: ${action === 'ACCOUNT_LOCKED' ? 'account locked' : 'new sign-in location'}`, text);
   }
 
   /** Each request re-reads the admin, so disabling one takes effect at once. */
@@ -111,7 +129,7 @@ export class AdminService {
   async receipt(id: string) {
     const row = await this.prisma.paymentSubmission.findUnique({ where: { id }, select: { receiptBase64: true } });
     if (!row?.receiptBase64) throw new NotFoundException('No slip was attached');
-    return { data: row.receiptBase64 };
+    return { data: await openFile('payment-slips', row.receiptBase64) };
   }
 
   /** Verified funds only: the admin has seen the credit in the bank. Safe to repeat. */
@@ -264,6 +282,15 @@ export class AdminService {
     const rows = await this.prisma.business.findMany({ orderBy: { createdAt: 'asc' }, include: { license: { include: { plan: true } }, users: { where: { role: 'OWNER' }, select: { name: true, email: true } } } });
     await this.log(admin, 'CUSTOMER_DATA_EXPORT', undefined, `${rows.length} businesses`);
     return rows.map((b) => ({ business: b.name, owner: b.users[0]?.name ?? '', email: b.users[0]?.email ?? '', registered: b.createdAt.toISOString().slice(0, 10), licence: b.license?.status ?? 'NONE', plan: b.license?.plan.name ?? '' }));
+  }
+
+  /** Everything one shop has stored, in the same shape as the owner's own backup: no passwords, sessions or keys. */
+  async exportBusiness(admin: Admin, id: string, reason: string) {
+    if (!(await this.prisma.business.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Business not found');
+    const data = await this.shops.exportData(id);
+    // Logged before anything is handed over: if it can't be recorded, it doesn't leave.
+    await this.log(admin, 'BUSINESS_DATA_EXPORT', id, reason);
+    return data;
   }
 
   async licenseDetail(id: string) {

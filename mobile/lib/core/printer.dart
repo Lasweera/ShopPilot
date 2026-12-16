@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
-import 'windows_printer.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'windows_printer.dart' if (dart.library.js_interop) 'windows_printer_web.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -17,8 +18,8 @@ enum PrinterKind {
 
   static List<PrinterKind> get available => [
         network,
-        if (Platform.isAndroid) ...[bluetooth, usb],
-        if (Platform.isWindows) system,
+        if (!kIsWeb && Platform.isAndroid) ...[bluetooth, usb],
+        if (!kIsWeb && Platform.isWindows) system,
       ];
 }
 
@@ -105,7 +106,7 @@ Uint8List escpos(String text, {int columns = 32, bool drawer = false, List<int> 
   ]);
 }
 
-const _channel = MethodChannel('xpertpos/printer');
+const _channel = MethodChannel('shoppilot/printer');
 
 typedef FoundPrinter = ({String id, String name});
 
@@ -126,6 +127,7 @@ String printerError(Object e) => switch (e) {
 
 /// Throws when the printer can't be reached; see [printerError].
 Future<void> sendToPrinter(PrinterSettings printer, List<int> bytes) async {
+  if (kIsWeb) throw const PrinterException('A browser cannot reach a receipt printer. Print from the Windows or Android app.');
   switch (printer.kind) {
     case PrinterKind.network:
       final parts = printer.address.trim().split(':');

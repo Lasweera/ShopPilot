@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import 'places_screen.dart';
 import '../home/destinations.dart';
 import '../stock/transfers_screen.dart';
@@ -80,7 +81,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (saved == true && mounted) context.read<InventoryProvider>().loadAll();
   }
 
-  String _date(DateTime? d) => d == null ? '—' : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String _date(DateTime? d) => d == null ? '—' : AppFormat.date(d);
 
   Widget _status(InventoryBatch b) => b.stock < 0
       ? StatusPill(label: tr('Oversold: count it'), color: AppColors.danger, icon: LucideIcons.triangleAlert)
@@ -93,7 +94,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final inventory = context.watch<InventoryProvider>();
     // Cashiers can look at stock but not change it.
     final manages = context.watch<AuthProvider>().role != 'CASHIER';
-    final advanced = context.watch<BusinessProvider>().business?.advancedMode ?? false;
+    final shop = context.watch<BusinessProvider>().business;
+    final transfers = shop?.has('transfers') ?? false;
     final batches = inventory.batches.where((b) => switch (_filter) {
           _Filter.all => true,
           _Filter.low => b.stock > 0 && b.isLowStock,
@@ -104,10 +106,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return Scaffold(
       appBar: AppTopBar(title: tr('Inventory'), actions: [
         if (manages) ...[
-          if (isManager(context.read<AuthProvider>().role) && advanced)
+          if (isManager(context.read<AuthProvider>().role) && (shop?.has('stockValue') ?? false))
             IconButton(tooltip: tr('Stock value'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockValueScreen())), icon: const Icon(LucideIcons.coins)),
-          if (advanced) IconButton(tooltip: tr('Transfers'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransfersScreen())).then((_) => inventory.loadAll()), icon: const Icon(LucideIcons.arrowLeftRight)),
-          if (advanced) IconButton(tooltip: tr('Places'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlacesScreen())).then((_) => inventory.loadAll()), icon: const Icon(LucideIcons.warehouse)),
+          if (transfers) IconButton(tooltip: tr('Transfers'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransfersScreen())).then((_) => inventory.loadAll()), icon: const Icon(LucideIcons.arrowLeftRight)),
+          if (transfers) IconButton(tooltip: tr('Places'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlacesScreen())).then((_) => inventory.loadAll()), icon: const Icon(LucideIcons.warehouse)),
           IconButton(tooltip: tr('Count stock'), onPressed: _openCount, icon: const Icon(LucideIcons.clipboardCheck)),
           IconButton(tooltip: tr('Stock history'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockHistoryScreen())), icon: const Icon(LucideIcons.history)),
         ],

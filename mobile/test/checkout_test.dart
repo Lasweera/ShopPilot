@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/cart.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/local_database.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/features/pos/pos_provider.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/cart.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/local_database.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/features/pos/pos_provider.dart';
 
 class FakeApi extends ApiClient {
   final bodies = <Map<String, dynamic>>[];
@@ -36,7 +36,7 @@ void main() {
     dir = await Directory.systemTemp.createTemp('pos2');
     await databaseFactory.setDatabasesPath(dir.path);
     // A database as the previous app version left it: no sku/barcode columns.
-    final old = await openDatabase('${dir.path}/xpertpos.db', version: 1, onCreate: (db, v) async {
+    final old = await openDatabase('${dir.path}/shoppilot.db', version: 1, onCreate: (db, v) async {
       await db.execute('CREATE TABLE cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, updatedAt TEXT NOT NULL)');
       await db.execute('CREATE TABLE cached_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT, basePrice REAL NOT NULL)');
       await db.execute('CREATE TABLE cached_inventory (id TEXT PRIMARY KEY, itemId TEXT NOT NULL, itemName TEXT NOT NULL, batchNumber TEXT NOT NULL, purchasePrice REAL NOT NULL, salesPrice REAL NOT NULL, stock INTEGER NOT NULL, expireDate TEXT, updatedAt TEXT NOT NULL)');

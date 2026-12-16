@@ -6,6 +6,9 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { AppModule } from './app.module';
 import { checkProductionConfig } from './config/production';
+import { requestDevice } from './stock/movements';
+import { monitor } from './monitoring/monitoring';
+import { minimumAppVersion } from './common/app-version';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
@@ -22,12 +25,18 @@ async function bootstrap() {
   // Standard hardening headers - a cheap, well-established first layer
   // of defense (blocks MIME-sniffing, disables X-Powered-By, etc).
   app.use(helmet());
+  app.use(monitor());
 
   // Every answer says what time the server thinks it is, so a device can tell when its own clock is wrong.
   app.use((_req: unknown, res: { setHeader: (k: string, v: string) => void }, next: () => void) => {
     res.setHeader('X-Server-Time', String(Date.now()));
     next();
   });
+
+  // An app too old for this server is told to update. Its queued work stays on the device until it has.
+  app.use(minimumAppVersion(process.env.MIN_APP_VERSION));
+
+  app.use((req: { headers: Record<string, unknown> }, _res: unknown, next: () => void) => requestDevice.run(String(req.headers['x-device-id'] ?? '').slice(0, 64) || undefined, next));
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -38,7 +47,7 @@ async function bootstrap() {
 
   // The phone and desktop apps are not browsers and need none of this. Production allows only the addresses listed.
   const origins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  app.enableCors({ origin: origins.length ? origins : !production });
+  app.enableCors({ origin: origins.length ? origins : !production, exposedHeaders: ['X-Server-Time'] });
 
   // The Super Admin panel: plain files, its own address, no shop access.
   // The panel (React, built with `npm run build` in web/admin-panel) lives in the repository's web/ folder. ADMIN_PANEL_DIR points elsewhere, for a server deployed without it.

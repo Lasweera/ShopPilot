@@ -28,3 +28,15 @@ File key `2TOSayhTRcPO2hkshNGrGC`, page "Screens". The Figma tool refused every 
 
 ## Currency and tax sheet
 - Under Invoice number prefix add **Digits in the number** (3 to 9), **Next receipt number**, and a line reading "The next receipt will read R-000501".
+
+## V4 remaining items (Stage 40)
+- Edit product: a dialog **Changed on another device** with **Keep theirs** and **Save mine**.
+- Sync status: a **Send mine anyway** button on a refused product edit.
+- Reports: an offline card ("No connection. These figures are from ...", plus how many sales are not included yet).
+- Import screens (products, customers, suppliers): template rows with **XLSX** and **CSV** buttons.
+- Settings: rows **Extras to show** (sheet with 7 switches), **Your payment types** (sheet), **Dates and numbers** (sheet).
+- Payment screen: a chip per custom payment type after Other.
+- Currency and tax sheet: **New rate from a date** field with a **Starts on** button and **Cancel the change**.
+- Product form: a collapsed **Other details** card with detail / value rows and suggestion chips.
+- Stock history: an export menu in the top bar, and a **Device** column.
+- Print labels: a **Label size** dropdown.

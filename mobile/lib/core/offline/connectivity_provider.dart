@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:http/http.dart' as http;
+import '../api/api_config.dart';
 
 /// Tracks whether the device genuinely has working internet - not just
 /// "a wifi/cellular radio is connected" (a phone can show a connected
@@ -73,6 +75,8 @@ class ConnectivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// hanging the connectivity check itself.
   Future<bool> _canReachInternet() async {
     try {
+      // A browser can't look up names; what matters there is whether our server answers.
+      if (kIsWeb) return (await http.get(Uri.parse('${ApiConfig.baseUrl}/health')).timeout(const Duration(seconds: 5))).statusCode == 200;
       final result = await InternetAddress.lookup('one.one.one.one').timeout(const Duration(seconds: 3));
       return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
     } catch (_) {

@@ -7,6 +7,9 @@
 /// `adb reverse tcp:3000 tcp:3000`).
 class ApiConfig {
   // Not const only so a test can point it at a pretend server.
+  /// Sent to the server, which can ask an app that is too old to update. Kept equal to pubspec.yaml by a test.
+  static const appVersion = '0.3.0';
+
   static String baseUrl = const String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:3000/api/v1');
 
   /// True when this build is pointed at the development default.

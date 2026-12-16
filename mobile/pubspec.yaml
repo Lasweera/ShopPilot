@@ -1,4 +1,4 @@
-name: xpertpos
+name: shoppilot
 description: ShopPilot retail management app
 publish_to: 'none'
 version: 0.3.0
@@ -24,6 +24,8 @@ dependencies:
   mobile_scanner: ^7.5.1
   lucide_icons_flutter: ^4.0.5
   sqflite_common_ffi: ^2.4.8
+  sqflite_common_ffi_web: ^1.2.2
+  web: ^1.1.0
 
 # The local database is encrypted. This is SQLite3MultipleCiphers, which the build downloads as a
 # ready-made library (checked against a fixed hash) for Windows and Android.

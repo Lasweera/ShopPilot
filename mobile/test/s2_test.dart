@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/inventory/value_screen.dart';
-import 'package:xpertpos/features/items/cost_history_screen.dart';
-import 'package:xpertpos/features/suppliers/supplier_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/inventory/value_screen.dart';
+import 'package:shoppilot/features/items/cost_history_screen.dart';
+import 'package:shoppilot/features/suppliers/supplier_screen.dart';
 
 final _now = DateTime.now().toUtc().toIso8601String();
 

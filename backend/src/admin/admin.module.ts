@@ -1,10 +1,11 @@
-import { Body, CanActivate, Controller, ExecutionContext, Get, Injectable, Module, Param, Post, Put, Query, Req, SetMetadata, UnauthorizedException, UseGuards, createParamDecorator } from '@nestjs/common';
+import { Body, CanActivate, Controller, ExecutionContext, Get, Injectable, Module, Param, ParseUUIDPipe, Post, Put, Query, Req, SetMetadata, UnauthorizedException, UseGuards, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
 import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import type { Request } from 'express';
 import { Admin, AdminService } from './admin.service';
+import { BusinessModule } from '../business/business.module';
 
 const ROLES = 'adminRoles';
 const AdminRoles = (...roles: string[]) => SetMetadata(ROLES, roles);
@@ -264,6 +265,15 @@ class AdminController {
     return this.admin.exportBusinesses(a);
   }
 
+  // A whole shop's records, for when its owner asks for them. Top role only, with a reason; a POST so the reason stays out of URLs and logs.
+  @Post('businesses/:id/export')
+  @UseGuards(AdminGuard)
+  @AdminRoles()
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  exportBusiness(@CurrentAdmin() a: Admin, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
+    return this.admin.exportBusiness(a, id, dto.reason);
+  }
+
   @Get('audit')
   @UseGuards(AdminGuard)
   @AdminRoles('FINANCE')
@@ -274,6 +284,7 @@ class AdminController {
 
 @Module({
   imports: [
+    BusinessModule,
     JwtModule.register({
       // Never the shops' secret: a shop token can't pass here, nor an admin token there.
       secret: (process.env.ADMIN_JWT_SECRET ?? (process.env.JWT_SECRET ?? '') + '-admin').padEnd(32, '-'),

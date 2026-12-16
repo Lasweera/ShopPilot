@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -11,8 +12,7 @@ import '../widgets/states.dart';
 import '../../core/i18n.dart';
 
 String day(String iso) {
-  final d = DateTime.parse(iso).toLocal();
-  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  return AppFormat.date(DateTime.parse(iso));
 }
 
 String get tzOffset => '${DateTime.now().timeZoneOffset.inMinutes}';

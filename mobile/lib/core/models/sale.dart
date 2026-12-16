@@ -24,12 +24,14 @@ class SaleLineItem {
 
 class SalePayment {
   final String method;
+  final String? label; // the shop's own name for it
   final double amount;
 
-  SalePayment({required this.method, required this.amount});
+  SalePayment({required this.method, required this.amount, this.label});
 
   factory SalePayment.fromJson(Map<String, dynamic> json) => SalePayment(
         method: json['method'],
+        label: json['label'],
         amount: double.parse(json['amount'].toString()),
       );
 }

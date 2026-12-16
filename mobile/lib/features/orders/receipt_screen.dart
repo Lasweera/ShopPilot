@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import '../../core/api/api_config.dart';
 import '../../core/api/api_exception.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -48,19 +49,19 @@ class ReceiptScreen extends StatelessWidget {
       '',
       if (gift) 'GIFT RECEIPT',
       for (final l in sale.items) ...[
-        gift ? '${fmtQty(l.quantity)} x ${l.name}' : '${fmtQty(l.quantity)} x ${l.name}  ${l.total.toStringAsFixed(2)}',
+        gift ? '${fmtQty(l.quantity)} x ${l.name}' : '${fmtQty(l.quantity)} x ${l.name}  ${AppFormat.money(l.total)}',
         if (l.serials.isNotEmpty) '    S/N ${l.serials.join(', ')}',
-        if (l.discount > 0 && !gift) '    includes ${l.discount.toStringAsFixed(2)} off',
+        if (l.discount > 0 && !gift) '    includes ${AppFormat.money(l.discount)} off',
       ],
       if (!gift) ...[
       '',
-      'Subtotal  ${sale.subtotal.toStringAsFixed(2)}',
-      if (sale.discount > 0) 'Discount  -${sale.discount.toStringAsFixed(2)}',
-      if (sale.tax > 0) '${_taxLabel(business)}  ${sale.tax.toStringAsFixed(2)}',
-      if (sale.rounding != 0) 'Rounding  ${sale.rounding.toStringAsFixed(2)}',
-      'Total  ${business?.currencySymbol ?? ''} ${sale.total.toStringAsFixed(2)}',
-      for (final p in sale.payments) '${paymentMethodLabels[p.method] ?? p.method}  ${p.amount.toStringAsFixed(2)}',
-      'Change  ${sale.balance.toStringAsFixed(2)}',
+      'Subtotal  ${AppFormat.money(sale.subtotal)}',
+      if (sale.discount > 0) 'Discount  -${AppFormat.money(sale.discount)}',
+      if (sale.tax > 0) '${_taxLabel(business)}  ${AppFormat.money(sale.tax)}',
+      if (sale.rounding != 0) 'Rounding  ${AppFormat.money(sale.rounding)}',
+      'Total  ${business?.currencySymbol ?? ''} ${AppFormat.money(sale.total)}',
+      for (final p in sale.payments) '${p.label ?? paymentMethodLabels[p.method] ?? p.method}  ${AppFormat.money(p.amount)}',
+      'Change  ${AppFormat.money(sale.balance)}',
       ],
       if (business?.receiptFooter?.isNotEmpty ?? false) ...['', business!.receiptFooter!],
     ];
@@ -220,12 +221,12 @@ class ReceiptScreen extends StatelessWidget {
                             flex: 3,
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(line.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              if (line.discount > 0 && !gift) Text(tr('includes {0} off', [line.discount.toStringAsFixed(2)]), style: small),
+                              if (line.discount > 0 && !gift) Text(tr('includes {0} off', [AppFormat.money(line.discount)]), style: small),
                               if (line.serials.isNotEmpty) Text('S/N ${line.serials.join(', ')}', style: small),
                             ]),
                           ),
                           Expanded(child: Text('x${fmtQty(line.quantity)}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
-                          if (!gift) Expanded(flex: 2, child: Text(line.total.toStringAsFixed(2), textAlign: TextAlign.right)),
+                          if (!gift) Expanded(flex: 2, child: Text(AppFormat.money(line.total), textAlign: TextAlign.right)),
                         ]),
                       )),
                   if (!gift) ...[
@@ -238,7 +239,7 @@ class ReceiptScreen extends StatelessWidget {
                   if (sale.rounding != 0) _SummaryRow(tr('Rounding'), sale.rounding),
                   _SummaryRow(tr('Total'), sale.total, bold: true),
                   const SizedBox(height: 8),
-                  ...sale.payments.map((p) => _SummaryRow(tr(paymentMethodLabels[p.method] ?? p.method), p.amount)),
+                  ...sale.payments.map((p) => _SummaryRow(p.label ?? tr(paymentMethodLabels[p.method] ?? p.method), p.amount)),
                   _SummaryRow(tr('Change'), sale.balance),
                   ],
                   if (business?.receiptFooter?.isNotEmpty ?? false) ...[
@@ -255,7 +256,7 @@ class ReceiptScreen extends StatelessWidget {
     );
   }
 
-  String _formatDateTime(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}  ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  String _formatDateTime(DateTime d) => AppFormat.dateTime(d);
 }
 
 class _SummaryRow extends StatelessWidget {
@@ -267,7 +268,7 @@ class _SummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal, fontSize: bold ? 16 : 14);
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(label, style: style), Text(amount.toStringAsFixed(2), style: style)]));
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(label, style: style), Text(AppFormat.money(amount), style: style)]));
   }
 }
 

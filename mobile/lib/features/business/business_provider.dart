@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../core/api/api_client.dart';
@@ -20,6 +21,8 @@ class BusinessProvider extends ChangeNotifier {
       final cached = await LocalDatabase.getCache('business');
       if (cached != null) {
         business = Business.fromJson(Map<String, dynamic>.from(jsonDecode(cached)));
+        AppFormat.dateOrder = business!.dateFormat;
+        AppFormat.commas = business!.numberFormat == 'COMMA';
         notifyListeners();
       }
       await _store(await _api.get('/business/me'));
@@ -72,6 +75,8 @@ class BusinessProvider extends ChangeNotifier {
   Future<void> _store(dynamic result) async {
     final json = Map<String, dynamic>.from(result);
     business = Business.fromJson(json);
+    AppFormat.dateOrder = business!.dateFormat;
+    AppFormat.commas = business!.numberFormat == 'COMMA';
     await LocalDatabase.setCache('business', jsonEncode(json));
   }
 

@@ -18,3 +18,8 @@ export function priceBill(lines: TaxLine[], discount: number, inclusive: boolean
   const total = rounding > 0 ? money(Math.round(exact / rounding) * rounding) : exact;
   return { subtotal, taxes, tax, total, rounding: money(total - exact) };
 }
+
+/** The shop's rate on a given day: a scheduled rate takes over from its start date. */
+export function currentTaxRate(b: { taxRate: unknown; nextTaxRate?: unknown; nextTaxFrom?: Date | null }, at = new Date()): number {
+  return Number(b.nextTaxFrom && b.nextTaxRate !== null && b.nextTaxRate !== undefined && b.nextTaxFrom <= at ? b.nextTaxRate : b.taxRate);
+}

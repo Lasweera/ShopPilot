@@ -1,19 +1,19 @@
-import 'package:xpertpos/features/business/business_provider.dart';
+import 'package:shoppilot/features/business/business_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
-import 'package:xpertpos/features/customers/customer_screen.dart';
-import 'package:xpertpos/features/customers/customers_screen.dart';
-import 'package:xpertpos/features/expenses/expenses_screen.dart';
-import 'package:xpertpos/features/home/destinations.dart';
-import 'package:xpertpos/features/pos/checkout_dialog.dart';
-import 'package:xpertpos/features/shifts/shift_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
+import 'package:shoppilot/features/customers/customer_screen.dart';
+import 'package:shoppilot/features/customers/customers_screen.dart';
+import 'package:shoppilot/features/expenses/expenses_screen.dart';
+import 'package:shoppilot/features/home/destinations.dart';
+import 'package:shoppilot/features/pos/checkout_dialog.dart';
+import 'package:shoppilot/features/shifts/shift_screen.dart';
 
 final _now = DateTime.now().toUtc().toIso8601String();
 

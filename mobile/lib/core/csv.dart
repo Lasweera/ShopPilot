@@ -1,6 +1,8 @@
 import 'xlsx.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'browser_files_io.dart' if (dart.library.js_interop) 'browser_files_web.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -57,6 +59,7 @@ String toCsv(List<List<Object?>> rows) => rows.map((r) => r.map((v) {
 
 /// Puts a file in Downloads. Returns its path, or null if it can't be written.
 Future<String?> saveToDownloads(String name, String extension, List<int> bytes) async {
+  if (kIsWeb) return saveInBrowser('$name.$extension', bytes) ? '$name.$extension' : null;
   final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
   final folder = Platform.isAndroid
       ? '/storage/emulated/0/Download'

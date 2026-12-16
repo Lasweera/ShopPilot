@@ -97,6 +97,12 @@ class _SyncStatusScreenState extends State<SyncStatusScreen> {
     );
     if (!mounted) return;
     if (action == 'retry') await _retry(id);
+    if (action == 'mine' && mounted) {
+      final sync = context.read<SyncService>();
+      await sync.sendAnyway(id);
+      await sync.syncNow();
+      if (mounted) await _load();
+    }
     if (action == 'discard') await _discard(id);
   }
 
@@ -241,6 +247,10 @@ class SyncEntryDetails extends StatelessWidget {
             Row(children: [
               if (problem.retryHelps) Expanded(child: ElevatedButton.icon(onPressed: () => Navigator.of(context).pop('retry'), icon: const Icon(LucideIcons.refreshCw, size: 18), label: Text(tr('Try again')))),
               if (problem.retryHelps) const SizedBox(width: AppSpace.sm),
+              if (problem.what.contains('changed on another device')) ...[
+                Expanded(child: ElevatedButton(onPressed: () => Navigator.of(context).pop('mine'), child: Text(tr('Send mine anyway')))),
+                const SizedBox(width: AppSpace.sm),
+              ],
               Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).pop('discard'), icon: const Icon(LucideIcons.trash2, size: 18), label: Text(tr('Discard')))),
             ]),
           ] else ...[

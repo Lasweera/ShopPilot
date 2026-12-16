@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:typed_data';
 import '../../core/pick_file.dart';
 import 'dart:convert';
@@ -25,7 +26,7 @@ Future<({String photo, Map data})?> captureDocument(BuildContext context, String
       type = 'application/pdf';
     } else {
       // A phone has a camera; a computer picks a file.
-      final source = Platform.isAndroid || Platform.isIOS ? ImageSource.camera : ImageSource.gallery;
+      final source = !kIsWeb && (Platform.isAndroid || Platform.isIOS) ? ImageSource.camera : ImageSource.gallery;
       final file = await ImagePicker().pickImage(source: source, maxWidth: 2000, maxHeight: 2000, imageQuality: 75);
       if (file == null) return null;
       bytes = await file.readAsBytes();

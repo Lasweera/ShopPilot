@@ -1,4 +1,4 @@
-# XpertPOS against feature specification v2
+# ShopPilot against feature specification v2
 
 Checked on 2026-12-14 by reading the app and server code. Nothing was run or tried by hand for this check.
 **Done** = the behaviour is there. **Partial** = some of it is. **Missing** = not found.

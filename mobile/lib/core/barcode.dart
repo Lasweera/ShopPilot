@@ -36,33 +36,50 @@ class Label {
 }
 
 /// Labels on A4 sheets, three across and eight down.
-Uint8List labelsPdf(List<Label> labels) {
-  final pdf = Pdf();
-  const columns = 3, rows = 8, width = 595 / columns, height = 842 / rows;
+/// Paper and label sizes a shop can print on. Sizes are in points (72 to the inch).
+enum LabelSize {
+  a4x24('A4 sheet, 24 labels', 595, 842, 3, 8),
+  a4x14('A4 sheet, 14 large labels', 595, 842, 2, 7),
+  a4x40('A4 sheet, 40 small labels', 595, 842, 4, 10),
+  roll50x30('Label printer, 50 x 30 mm', 141.7, 85, 1, 1),
+  roll40x25('Label printer, 40 x 25 mm', 113.4, 70.9, 1, 1);
+
+  final String title;
+  final double pageWidth, pageHeight;
+  final int columns, rows;
+  const LabelSize(this.title, this.pageWidth, this.pageHeight, this.columns, this.rows);
+}
+
+Uint8List labelsPdf(List<Label> labels, [LabelSize size = LabelSize.a4x24]) {
+  final pdf = Pdf(width: size.pageWidth, height: size.pageHeight);
+  final columns = size.columns, rows = size.rows;
+  final width = size.pageWidth / columns, height = size.pageHeight / rows;
+  // Everything was drawn for a label this tall; other sizes scale from it.
+  final k = height / (842 / 8);
   for (var i = 0; i < labels.length; i++) {
     if (i > 0 && i % (columns * rows) == 0) pdf.newPage();
     final label = labels[i];
     final x = (i % columns) * width, y = (i ~/ columns % rows) * height;
     void centred(String text, double top, double size, {bool bold = false}) {
-      final most = ((width - 16) / (size * 0.6)).floor();
+      final most = ((width - 16 * k) / (size * 0.6)).floor();
       final shown = text.length > most ? text.substring(0, most) : text;
       pdf.text(x + (width - Pdf.textWidth(shown, size)) / 2, y + top, shown, size: size, bold: bold);
     }
 
-    centred(label.name, 14, 9, bold: true);
+    centred(label.name, 14 * k, 9 * k, bold: true);
     final bars = label.code == null ? null : code128(label.code!);
     if (bars != null) {
       final modules = bars.fold<int>(0, (a, b) => a + b);
       // Narrow enough to fit, never wider than scanners need.
-      final unit = ((width - 24) / modules).clamp(0.0, 1.2);
+      final unit = ((width - 24 * k) / modules).clamp(0.0, 1.2);
       var at = x + (width - modules * unit) / 2;
       for (var b = 0; b < bars.length; b++) {
-        if (b.isEven) pdf.rect(at, y + 30, bars[b] * unit, 32);
+        if (b.isEven) pdf.rect(at, y + 30 * k, bars[b] * unit, 32 * k);
         at += bars[b] * unit;
       }
-      centred(label.code!, 66, 8);
+      centred(label.code!, 66 * k, 8 * k);
     }
-    if (label.price != null) centred(label.price!, 82, 12, bold: true);
+    if (label.price != null) centred(label.price!, 82 * k, 12 * k, bold: true);
   }
   return pdf.build();
 }

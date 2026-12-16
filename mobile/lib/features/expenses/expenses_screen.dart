@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../core/offline/sync_service.dart';
 import '../insights/capture.dart';
 import '../../core/models/numbers.dart';
@@ -181,7 +182,7 @@ class _ExpenseFormState extends State<_ExpenseForm> {
   Future<void> _pickPhoto() async {
     final picker = ImagePicker();
     // A phone has a camera; a computer picks a file.
-    final source = Platform.isAndroid || Platform.isIOS ? ImageSource.camera : ImageSource.gallery;
+    final source = !kIsWeb && (Platform.isAndroid || Platform.isIOS) ? ImageSource.camera : ImageSource.gallery;
     try {
       final file = await picker.pickImage(source: source, maxWidth: 1400, maxHeight: 1400, imageQuality: 70);
       if (file == null) return;

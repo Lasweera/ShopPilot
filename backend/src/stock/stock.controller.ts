@@ -1,3 +1,5 @@
+import { UseInterceptors as Intercept } from '@nestjs/common';
+import { BackgroundInterceptor } from '../jobs/jobs';
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -24,7 +26,8 @@ export class StockController {
   }
 
   @Get('movements')
-  movements(@CurrentUser() user: AuthUser, @Query('itemId') itemId?: string) {
-    return this.stockService.movements(user.businessId, itemId);
+  @Intercept(BackgroundInterceptor)
+  movements(@CurrentUser() user: AuthUser, @Query('itemId') itemId?: string, @Query('all') all?: string) {
+    return this.stockService.movements(user.businessId, itemId, all === '1');
   }
 }

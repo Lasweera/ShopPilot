@@ -1,4 +1,4 @@
-package com.example.xpertpos
+package com.example.shoppilot
 
 import android.Manifest
 import android.app.Activity

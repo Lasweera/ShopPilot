@@ -1,22 +1,22 @@
-import 'package:xpertpos/features/business/business_provider.dart';
+import 'package:shoppilot/features/business/business_provider.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts, Inv;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/returns.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
-import 'package:xpertpos/features/dashboard/dashboard_provider.dart';
-import 'package:xpertpos/features/inventory/inventory_provider.dart';
-import 'package:xpertpos/features/inventory/inventory_screen.dart';
-import 'package:xpertpos/features/orders/order_history_provider.dart';
-import 'package:xpertpos/features/returns/return_screen.dart';
-import 'package:xpertpos/features/stock/stock_count_screen.dart';
-import 'package:xpertpos/features/stock/stock_history_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/returns.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
+import 'package:shoppilot/features/dashboard/dashboard_provider.dart';
+import 'package:shoppilot/features/inventory/inventory_provider.dart';
+import 'package:shoppilot/features/inventory/inventory_screen.dart';
+import 'package:shoppilot/features/orders/order_history_provider.dart';
+import 'package:shoppilot/features/returns/return_screen.dart';
+import 'package:shoppilot/features/stock/stock_count_screen.dart';
+import 'package:shoppilot/features/stock/stock_history_screen.dart';
 
 class FakeApi extends ApiClient {
   final posts = <(String, Map<String, dynamic>)>[];

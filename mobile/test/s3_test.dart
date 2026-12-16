@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/api/api_exception.dart';
-import 'package:xpertpos/core/models/cart.dart';
-import 'package:xpertpos/core/models/item.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/approvals/ask_manager.dart';
-import 'package:xpertpos/features/approvals/approvals_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/api/api_exception.dart';
+import 'package:shoppilot/core/models/cart.dart';
+import 'package:shoppilot/core/models/item.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/approvals/ask_manager.dart';
+import 'package:shoppilot/features/approvals/approvals_screen.dart';
 
 class Api extends ApiClient {
   String status = 'PENDING';

@@ -20,6 +20,13 @@ class SyncService extends ChangeNotifier {
   SyncService(this.api);
 
   bool isSyncing = false;
+  Timer? _resume;
+
+  @override
+  void dispose() {
+    _resume?.cancel();
+    super.dispose();
+  }
   int pendingCount = 0;
   int failedCount = 0;
 
@@ -31,6 +38,7 @@ class SyncService extends ChangeNotifier {
 
   Future<void> syncNow() async {
     if (isSyncing) return;
+    _resume?.cancel();
     isSyncing = true;
     notifyListeners();
 
@@ -47,6 +55,8 @@ class SyncService extends ChangeNotifier {
           await LocalDatabase.markOutboxDone(id);
         } catch (e) {
           if (_shouldRetryLater(e)) {
+            // Told to slow down: nothing is wrong, so the rest goes by itself in a minute.
+            if (e is ApiException && e.statusCode == 429) _resume = Timer(const Duration(seconds: 65), syncNow);
             reached = false;
             break;
           }
@@ -105,6 +115,15 @@ class SyncService extends ChangeNotifier {
   Future<void> retry(String outboxId) async {
     await LocalDatabase.retryOutbox(outboxId);
     await refreshCounts();
+  }
+
+  /// Sends a refused product change again as it was made, replacing what the other device saved.
+  Future<void> sendAnyway(String outboxId) async {
+    final payload = await LocalDatabase.readOutboxPayload(outboxId);
+    if (payload == null) return;
+    (payload['body'] as Map?)?.remove('base');
+    await LocalDatabase.amendOutbox(outboxId, payload);
+    await retry(outboxId);
   }
 
   Future<void> discard(String outboxId) async {

@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:xpertpos/core/offline/local_database.dart';
-import 'package:xpertpos/core/offline/offline_shift.dart';
+import 'package:shoppilot/core/offline/local_database.dart';
+import 'package:shoppilot/core/offline/offline_shift.dart';
 
 Map<String, dynamic> _snapshot() => {
       'openedAt': '2026-12-16T09:00:00Z', 'openingCash': 100, 'expectedCash': 160, 'cashSales': 60, 'creditPayments': 0, 'deposits': 0, 'cashIn': 0, 'cashOut': 0, 'cashRefunds': 0, 'expenses': 0,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/models/accounts.dart';
-import 'package:xpertpos/features/pos/checkout_dialog.dart';
+import 'package:shoppilot/core/models/accounts.dart';
+import 'package:shoppilot/features/pos/checkout_dialog.dart';
 
 void main() {
   test('a shift reads its card and bank totals', () {

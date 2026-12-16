@@ -1,3 +1,4 @@
+import { currentTaxRate } from '../common/tax';
 import { withRoleLimits } from '../staff/role-limits';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentMethod, Prisma } from '@prisma/client';
@@ -192,7 +193,7 @@ export class SpecialOrdersService {
   /** What a bill for these lines would come to, tax and rounding included. */
   private async totals(businessId: string) {
     const business = await this.prisma.business.findUniqueOrThrow({ where: { id: businessId } });
-    const taxRate = Number(business.taxRate);
+    const taxRate = currentTaxRate(business);
     return (lines: { total: number; taxRate?: number }[]) =>
       priceBill(lines.map((l) => ({ total: l.total, taxRate: l.taxRate ?? taxRate })), 0, business.taxInclusive, Number(business.cashRounding)).total;
   }

@@ -1,4 +1,4 @@
-// XpertPOS - Prisma schema
+// ShopPilot - Prisma schema
 // Multi-tenant: every business-owned table carries a businessId column.
 
 generator client {
@@ -115,6 +115,12 @@ model Business {
   invoicePrefix     String  @default("")
   nextInvoiceNumber Int     @default(1)
   invoiceDigits     Int     @default(6)
+  paymentTypes      String[]  @default([]) // the shop's own ways of being paid, such as Cheque; recorded as OTHER with a label
+  features          String[]  @default([]) // Advanced controls switched on one by one while in Simple mode
+  nextTaxRate       Decimal?  @db.Decimal(5, 2) // takes over from taxRate at nextTaxFrom
+  nextTaxFrom       DateTime?
+  dateFormat        String    @default("YMD")
+  numberFormat      String    @default("PLAIN")
 
   users            User[]
   items            Item[]
@@ -190,6 +196,7 @@ model Item {
   description    String?
   brand          String?
   unit           String              @default("pc")
+  attributes     Json? // the shop's own details, such as material or shade
   imageBase64    String?             @db.Text
   costPrice      Decimal?            @db.Decimal(10, 2)
   wholesalePrice Decimal?            @db.Decimal(10, 2)
@@ -398,6 +405,7 @@ model Payment {
   saleId    String
   sale      Sale          @relation(fields: [saleId], references: [id])
   method    PaymentMethod
+  label     String? // the shop's own name for an OTHER payment
   amount    Decimal       @db.Decimal(10, 2)
   createdAt DateTime      @default(now())
 
@@ -454,6 +462,7 @@ model StockMovement {
   reason      String?
   reference   String? // order or purchase that caused it
   clientRef   String?
+  deviceId    String? // the till or phone it was done from
   userId      String?
   user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt   DateTime     @default(now())
@@ -1149,4 +1158,17 @@ model StorageLocation {
   createdAt  DateTime    @default(now())
 
   @@unique([businessId, branchId, name])
+}
+
+// A long import or export, run after the request has been answered.
+model Job {
+  id         String   @id @default(uuid())
+  businessId String
+  userId     String
+  status     String   @default("RUNNING") // RUNNING, DONE or FAILED
+  result     Json?
+  error      String?
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
 }

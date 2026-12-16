@@ -1,4 +1,4 @@
-# XpertPOS: build status against the product specification
+# ShopPilot: build status against the product specification
 
 Spec: `Downloads/retail_pos_product_feature_specification.docx`. Updated as work proceeds. Nothing is deployed.
 
@@ -63,13 +63,13 @@ Still needs the owner: voice search (speech plugin), Bluetooth/USB printers (mod
 - **Voice (NEW-14), Android only.** The microphone in the top bar uses the phone's own speech recogniser. It opens a screen by name, finds products (adding one to the sale needs a yes), and for owners and managers passes a question to the Assistant. Command words in Sinhala and Tamil are limited to "open/show", "find" and "add". Not tried on a device.
 - **Languages (SYS-02).** English, Sinhala and Tamil, chosen per device under Settings. Text is wrapped in `tr()` (`lib/core/i18n.dart`); translations are in `i18n_si.dart` and `i18n_ta.dart`, keyed by the English. New text shows in English until it is added to both. The translations were written by the AI and need checking by a native speaker. Still English: printed and PDF receipts and report PDFs (Latin letters only), date pickers and other built-in Flutter text, and messages sent by the server.
 - **Restore (SYS-04).** Settings, Printer and data, "Restore from a copy" puts a downloaded export into an empty shop (`POST /business/restore`, owner only). Staff get new passwords, shown once. API keys, devices and pending approvals are not restored. Needs the backend deployed; there is no new migration for it.
-- **Database backups.** The download is per shop and manual. Also turn on automatic backups at the database host, or run `pg_dump "$DATABASE_URL" -Fc -f xpertpos.dump` on a schedule and keep copies elsewhere; test one with `pg_restore` into a spare database.
+- **Database backups.** The download is per shop and manual. Also turn on automatic backups at the database host, or run `pg_dump "$DATABASE_URL" -Fc -f shoppilot.dump` on a schedule and keep copies elsewhere; test one with `pg_restore` into a spare database.
 
 All server test files pass; 75 app checks pass; release APK built.
 
 ## Stage 11: Windows desktop
 
-- Database: Windows and Linux use `sqflite_common_ffi` with the SQLite built into Windows (`winsqlite3`, set under `hooks:` in pubspec.yaml). Data is kept in `%APPDATA%\XpertPOS`. Setup is in `lib/core/offline/desktop_database.dart`.
+- Database: Windows and Linux use `sqflite_common_ffi` with the SQLite built into Windows (`winsqlite3`, set under `hooks:` in pubspec.yaml). Data is kept in `%APPDATA%\ShopPilot`. Setup is in `lib/core/offline/desktop_database.dart`.
 - Build: `flutter build windows --release`. Needs Visual Studio Build Tools with the MSVC compiler and the C++ ATL of the same version (not the Preview ATL).
 - Checked: clean build, log-in screen opens, secure storage write/read/delete, database write/read. Desktop-size screenshots come from widget tests.
 - Still to check: everything after log-in on a real window, keyboard and mouse use, window sizes, printing. Still to do: installer (include the Visual C++ runtime), app name and company in `windows/runner/Runner.rc`. Voice and camera scanning are phone-only.
@@ -150,7 +150,7 @@ All server test files pass; 75 app checks pass; release APK built.
 ## Stage 22: encrypted local database (2026-12-15)
 
 - The on-device database is now SQLite3MultipleCiphers on Windows and Android (`sqflite_common_ffi` on both). `pubspec.yaml` hook `source: sqlite3mc`; the build downloads `sqlite3mc.dll` (Windows) and `libsqlite3mc*.so` (Android) from the sqlite3.dart GitHub releases, hash-checked. Android APK grew by about 6 MB.
-- The key is random, kept in secure storage (`local_db_key`). A database from an earlier version is encrypted in place at first start. If the key is ever lost, the old file is kept aside (`xpertpos.db.unreadable-...`) and a fresh database starts; data returns from the server, but anything still waiting to sync in the old file would not.
+- The key is random, kept in secure storage (`local_db_key`). A database from an earlier version is encrypted in place at first start. If the key is ever lost, the old file is kept aside (`shoppilot.db.unreadable-...`) and a fresh database starts; data returns from the server, but anything still waiting to sync in the old file would not.
 - Tested: new database unreadable on disk, old plain database migrated with its queue intact, wrong key keeps the old file; the real Windows app creates an encrypted file.
 - Not tested: Android at runtime. Try it on the emulator before relying on it.
 
@@ -285,3 +285,41 @@ V4 says Simple mode shows essential fields and hides optional ones behind expans
 - New server suite s31 (23 suites now pass); 138 app tests pass; analyzer unchanged.
 - Not changed: shop category still only sets electronics defaults (serial numbers, 12 months warranty) and picks the sample products. V4 asks category to configure defaults, but which defaults is a shop-by-shop judgement, so none were guessed.
 - Figma: Currency and tax sheet gains Digits and Next receipt number fields (add to FIGMA_PENDING.md).
+
+## Stage 40: the remaining V4 items (2026-12-16)
+
+Built, in the order of the list:
+
+1. Product edit conflicts between devices (409 `EDIT_CONFLICT`, "Keep theirs" / "Save mine", "Send mine anyway" in Sync status). Suite s32.
+2. Offline reports: saved figures with their time, and a count of sales not sent yet.
+3. Import templates (XLSX and CSV) for products, opening stock, customers, suppliers.
+4. `MIN_APP_VERSION`: older apps get 426 `UPDATE_REQUIRED` and keep their queue. Suite s33.
+5. Shop's own payment types (stored as OTHER with `Payment.label`).
+6. Shop category suggests the extras that kind of shop uses, and product detail ideas.
+7. Advanced extras can be switched on one by one in Simple mode (`Business.features`).
+8. Custom product details (`Item.attributes`).
+9. Tax rate with a start date (`Business.nextTaxRate`, `nextTaxFrom`). Items 5, 7, 8, 9: suite s34.
+10. Date and amount format settings. Applied to the till, receipts, sales history, dashboard, stock expiry and shared date helpers; some less used screens still write their own dates.
+11. Device recorded on new stock movements (`StockMovement.deviceId`); older lines show none.
+12. Stock movement export (XLSX, CSV, up to 50,000 lines).
+13. Label sizes: three A4 layouts and two label-printer sizes. Not yet tried on a physical label printer.
+14. Background jobs for imports over 200 rows and the movement export (`X-Background` header, `GET /jobs/:id`).
+15. Private file storage for expense receipts and payment slips when `FILE_STORAGE_DIR` is set. Suite s35 (with 14 and 16).
+16. Metrics (`METRICS_TOKEN`) and server error alerts (`ERROR_WEBHOOK_URL`).
+17. Performance suite s37. On the development laptop: 20,000 products listed in 1.3 s; 500 offline sales sent in 40 s (p95 104 ms per sale), with rate limiting off.
+18. Admin alerts for lockouts and new sign-in addresses; `scripts/admin.js reset-admin`. Suite s36.
+19. Shop app in the browser. `flutter build web`, with `sqflite_common_ffi_web` and `mobile/web/sqlite3.wasm` (sqlite3 3.5.2, matches the hash pinned by the package; replace it when the `sqlite3` package is upgraded). Checked in a browser against a local server: sign in, sell, sell with the server cut off, reload with the sale still waiting, and the sale arriving once. Not checked: other browsers than the app's Chromium, file downloads and pickers, camera. Limits are in RELEASE.md, section 7.
+
+Also fixed while testing 19 (all platforms): sales still waiting when the app was closed were not sent on the next start unless the connection dropped and came back. They are now sent at startup.
+
+Documents: `THREAT_MODEL.md`, `INCIDENT_RESPONSE.md`, `RECOVERY.md`, `HELP.md`, `RELEASE_NOTES.md`.
+
+Migrations: `20261218060000_v4_remaining`, `20261218070000_jobs` (applied to local `pos_db`).
+
+Found while testing, not changed: the global rate limit is 100 requests a minute per address. A queued sale is two requests, so one till sends about 50 queued sales a minute and tills behind the same router share that allowance.
+
+## Stage 41: data export for a shop, rate limits for tills (2026-12-16)
+
+- Admin panel, Businesses: **Export data** downloads one shop's records as JSON, the same contents as the owner's own backup. Super Admin only, needs a written reason, logged as `BUSINESS_DATA_EXPORT`. Server test s38, panel tests in `App.test.tsx`.
+- Rate limits: signed-in requests are counted per session (300 a minute per route) instead of per internet address, so tills behind one router no longer share a limit. Requests without a valid sign-in stay at 100 a minute per route per address, and one address is capped at 1,500 a minute in total (`RATE_LIMIT_PER_IP`). Server test s39.
+- The app resumes syncing by itself about a minute after the server answers "too many requests". Before, the rest of the queue waited for a reconnect or a manual sync. This timer has no automated test of its own.

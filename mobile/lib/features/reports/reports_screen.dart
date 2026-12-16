@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import '../../core/offline/local_database.dart';
+import '../../core/models/numbers.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -34,6 +38,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String? _error;
   bool _loading = true;
   int _request = 0;
+  // Set when the server can't be reached: when the figures shown were last fetched, or '' if never.
+  String? _savedAt;
+  // Sales made on this device that the server doesn't have yet, within the dates chosen.
+  int _unsentCount = 0;
+  double _unsentTotal = 0;
+
+  String get _cacheKey => 'report:$_report:$_range';
+
+  Future<void> _readUnsent(int request) async {
+    try {
+      var count = 0, total = 0.0;
+      for (final s in await LocalDatabase.readLocalSales()) {
+        final at = DateTime.tryParse('${s['createdAt']}')?.toLocal();
+        if (at != null && _from != null && at.isBefore(_from!)) continue;
+        if (at != null && _to != null && !at.isBefore(DateTime(_to!.year, _to!.month, _to!.day + 1))) continue;
+        count++;
+        total += toNum(s['total']);
+      }
+      if (!mounted || request != _request) return;
+      setState(() {
+        _unsentCount = count;
+        _unsentTotal = total;
+      });
+    } catch (_) {
+      // no local store to read
+    }
+  }
 
   @override
   void initState() {
@@ -54,7 +85,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _savedAt = null;
     });
+    unawaited(_readUnsent(request));
     try {
       final query = {
         'tzOffset': '${DateTime.now().timeZoneOffset.inMinutes}',
@@ -68,6 +101,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         extra['value'] = await api.get('/reports/valuation');
         extra['low'] = await api.get('/reports/low-stock');
       }
+      if (_range != 'custom') {
+        unawaited(LocalDatabase.setCache(_cacheKey, jsonEncode({'at': DateTime.now().toIso8601String(), 'data': data, 'extra': extra})).catchError((_) {}));
+      }
       if (!mounted || request != _request) return;
       setState(() {
         _data = data;
@@ -77,10 +113,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _loading = false;
       });
     } catch (e) {
+      if (e is! ApiException || (e.isRetryable && e.statusCode != 401)) {
+        Map<String, dynamic>? saved;
+        try {
+          final raw = _range == 'custom' ? null : await LocalDatabase.getCache(_cacheKey);
+          if (raw != null) saved = Map<String, dynamic>.from(jsonDecode(raw));
+        } catch (_) {
+          // nothing kept
+        }
+        if (!mounted || request != _request) return;
+        setState(() {
+          _loading = false;
+          _savedAt = saved == null ? '' : '${saved['at']}';
+          _data = saved == null ? null : Map<String, dynamic>.from(saved['data']);
+          _extra.clear();
+          if (saved != null) _extra.addAll(Map<String, dynamic>.from(saved['extra']));
+        });
+        return;
+      }
       if (!mounted || request != _request) return;
       setState(() {
         _loading = false;
-        _error = e is ApiException ? e.message : tr('Check your internet connection and try again.');
+        _error = e.message;
       });
     }
   }
@@ -169,7 +223,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               },
             ),
             const SizedBox(height: AppSpace.lg),
-            if (_error != null)
+            if (_savedAt != null || _unsentCount > 0) ...[_offlineNote(), const SizedBox(height: AppSpace.lg)],
+            if (_savedAt == '')
+              const SizedBox.shrink()
+            else if (_error != null)
               SizedBox(height: 320, child: ErrorState(message: _error!, onRetry: _load))
             else if (report == null)
               const SizedBox(height: 320, child: LoadingState())
@@ -178,6 +235,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _offlineNote() {
+    final at = DateTime.tryParse(_savedAt ?? '');
+    String two(int n) => n.toString().padLeft(2, '0');
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(LucideIcons.cloudOff, size: 20, color: AppColors.warning),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (at != null) Text(tr('No connection. These figures are from {0}.', ['${two(at.day)}/${two(at.month)} ${two(at.hour)}:${two(at.minute)}'])),
+            if (_savedAt == '') Text(tr('No connection, and this report has not been opened on this device before.')),
+            Text(_unsentCount == 0 ? tr('No sales on this device are waiting to sync for these dates.') : tr('Not included yet: {0} sales on this device waiting to sync, {1} in total.', [_unsentCount, _unsentTotal.toStringAsFixed(2)]), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          ]),
+        ),
+      ]),
     );
   }
 

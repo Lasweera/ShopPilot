@@ -22,6 +22,7 @@ class Item {
   final String? sku;
   final String? barcode;
   final List<String> extraBarcodes;
+  final Map<String, String> attributes; // the shop's own details, such as material
   final String? brand;
   final String? description;
   final String unit;
@@ -49,6 +50,7 @@ class Item {
     this.sku,
     this.barcode,
     this.extraBarcodes = const [],
+    this.attributes = const {},
     this.brand,
     this.description,
     this.unit = 'pc',
@@ -84,6 +86,7 @@ class Item {
         basePrice: toNum(json['basePrice']),
         sku: json['sku'],
         barcode: json['barcode'],
+        attributes: {for (final e in ((json['attributes'] as Map?) ?? {}).entries) '${e.key}': '${e.value}'},
         extraBarcodes: [for (final c in (json['extraBarcodes'] as List?) ?? []) c as String],
         brand: json['brand'],
         description: json['description'],

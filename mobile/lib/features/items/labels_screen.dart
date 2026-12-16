@@ -20,6 +20,7 @@ class _LabelsScreenState extends State<LabelsScreen> {
   final _copies = <String, int>{};
   var _price = true;
   var _search = '';
+  var _size = LabelSize.a4x24;
 
   int get _total => _copies.values.fold(0, (a, b) => a + b);
 
@@ -44,7 +45,7 @@ class _LabelsScreenState extends State<LabelsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.lg),
           child: ElevatedButton.icon(
-            onPressed: _total == 0 ? null : () => savePdf(context, 'labels', labelsPdf(labels)),
+            onPressed: _total == 0 ? null : () => savePdf(context, 'labels', labelsPdf(labels, _size)),
             icon: const Icon(LucideIcons.printer, size: 18),
             label: Text(tr('Save sheet ({0} label{1})', [_total, _total == 1 ? '' : 's'])),
           ),
@@ -54,6 +55,16 @@ class _LabelsScreenState extends State<LabelsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
           child: TextField(decoration: InputDecoration(hintText: tr('Search products'), prefixIcon: const Icon(LucideIcons.search, size: 18)), onChanged: (v) => setState(() => _search = v)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, 0),
+          child: DropdownButtonFormField<LabelSize>(
+            initialValue: _size,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: tr('Label size')),
+            items: [for (final s in LabelSize.values) DropdownMenuItem(value: s, child: Text(tr(s.title)))],
+            onChanged: (v) => setState(() => _size = v!),
+          ),
         ),
         SwitchListTile(title: Text(tr('Show the price')), value: _price, onChanged: (v) => setState(() => _price = v)),
         Expanded(

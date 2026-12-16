@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -19,6 +20,8 @@ class LocalDatabase {
   static Future<String?> Function() keyProvider = _storedKey;
 
   static Future<String?> _storedKey() async {
+    // The browser build's SQLite has no encryption.
+    if (kIsWeb) return null;
     const storage = FlutterSecureStorage();
     var key = await storage.read(key: 'local_db_key');
     if (key == null) {
@@ -44,7 +47,7 @@ class LocalDatabase {
 
   static Future<Database> get instance async {
     if (_db != null) return _db!;
-    final path = join(await getDatabasesPath(), 'xpertpos.db');
+    final path = join(await getDatabasesPath(), 'shoppilot.db');
     final key = await keyProvider();
     if (key != null && await _isPlainSqlite(path)) {
       // A database made before encryption existed: lock it in place, nothing is lost.

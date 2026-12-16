@@ -1,15 +1,11 @@
 import 'dart:ffi';
+import 'printer_exception.dart';
+export 'printer_exception.dart';
 import 'dart:io';
 import 'package:ffi/ffi.dart';
 
 /// Sends receipt data straight to a printer installed in Windows (USB, paired
 /// Bluetooth or shared), bypassing the driver's page layout.
-class PrinterException implements Exception {
-  final String message;
-  const PrinterException(this.message);
-  @override
-  String toString() => message;
-}
 
 final class _PrinterInfo4 extends Struct {
   external Pointer<Utf16> name;

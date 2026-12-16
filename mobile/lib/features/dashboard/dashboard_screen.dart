@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import 'setup_card.dart';
 import '../../core/models/numbers.dart';
 import 'package:flutter/material.dart';
@@ -62,7 +63,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _content(DashboardProvider data, DaySales today) {
     final yesterday = data.yesterday;
-    String money(double v) => v.toStringAsFixed(2);
+    String money(double v) => AppFormat.money(v);
     String plural(int n) => tr(n == 1 ? '{0} item' : '{0} items', [n]);
 
     StatCard card(String label, String value, num now, num? before) {

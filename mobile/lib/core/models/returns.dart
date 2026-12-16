@@ -94,9 +94,10 @@ class StockMovement {
   final double quantity;
   final String? reason;
   final String? userName;
+  final String? deviceName;
   final DateTime createdAt;
 
-  StockMovement({required this.itemName, required this.batchNumber, required this.type, required this.quantity, this.reason, this.userName, required this.createdAt});
+  StockMovement({required this.itemName, required this.batchNumber, required this.type, required this.quantity, this.reason, this.userName, this.deviceName, required this.createdAt});
 
   String get change => quantity > 0 ? '+${fmtQty(quantity)}' : fmtQty(quantity);
   String get label => tr(movementLabels[type] ?? type);
@@ -107,7 +108,7 @@ class StockMovement {
         type: j['type'],
         quantity: toNum(j['quantity']),
         reason: j['reason'],
-        userName: j['userName'],
+        userName: j['userName'], deviceName: j['deviceName'],
         createdAt: DateTime.parse(j['createdAt']),
       );
 }

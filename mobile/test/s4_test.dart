@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/pdf.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/reports/report_data.dart';
-import 'package:xpertpos/features/reports/reports_screen.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/pdf.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/reports/report_data.dart';
+import 'package:shoppilot/features/reports/reports_screen.dart';
 
 final analysis = <String, dynamic>{
   'overview': {'sales': 64, 'total': 48250, 'average': 753.9, 'discounts': 1120, 'refunds': 250, 'previous': {'count': 50, 'total': 40000}},

@@ -6,6 +6,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/csv.dart';
 import '../../core/i18n.dart';
 import '../../core/theme/app_theme.dart';
+import 'template_buttons.dart';
 
 /// Heading shown to the user, and the field it fills.
 const _customerColumns = {'Name': 'name', 'Phone': 'phone', 'Email': 'email', 'Note': 'note', 'Credit limit': 'creditLimit', 'Days to pay': 'creditDays'};
@@ -76,7 +77,9 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
     });
     String message;
     try {
-      final result = await context.read<ApiClient>().post(widget.suppliers ? '/suppliers/import' : '/customers/import', body: {'rows': rows});
+      final api = context.read<ApiClient>();
+      final path = widget.suppliers ? '/suppliers/import' : '/customers/import';
+      final result = rows.length > 200 ? await api.inBackground(path, body: {'rows': rows}) : await api.post(path, body: {'rows': rows});
       message = [
         tr('{0} added, {1} updated.', [result['created'], result['updated']]),
         for (final e in result['errors'] as List) tr('Row {0}: {1}', [(e['row'] as int) + 1, e['message']]),
@@ -103,6 +106,14 @@ class _ImportContactsScreenState extends State<ImportContactsScreen> {
                 ? tr('Columns: {0}. Name is required. A supplier with the same name is updated.', [_columns.keys.join(', ')])
                 : tr('Columns: {0}. Name is required. A customer with the same phone, or name without one, is updated.', [_columns.keys.join(', ')]),
             style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          ),
+          TemplateButtons(
+            label: tr('Template'),
+            file: widget.suppliers ? 'suppliers-template' : 'customers-template',
+            rows: [
+              _columns.keys.toList(),
+              widget.suppliers ? ['Lanka Mills', '0112345678', 'sales@example.com', 'Colombo', 3, 30, ''] : ['Nimal Perera', '0771234567', 'nimal@example.com', '', 25000, 30],
+            ],
           ),
           const SizedBox(height: AppSpace.md),
           TextField(controller: _text, minLines: 8, maxLines: 16, keyboardType: TextInputType.multiline, decoration: const InputDecoration(hintText: 'Name,Phone\nNimal Perera,0771234567')),

@@ -50,11 +50,11 @@ keyPassword=...
 It refuses http addresses, localhost, the development licence key and an unsigned Android build, runs analyse and the tests, then builds the APK, the Play Store bundle and the Windows app.
 
 **Still on you**
-- **App id**: Android uses `com.example.xpertpos`. Choose your real id (for example `lk.yourcompany.shoppilot`) *before* the first store upload; it cannot change afterwards. It is in `android/app/build.gradle.kts` (`namespace` and `applicationId`).
+- **App id**: Android uses `com.example.shoppilot`. Choose your real id (for example `lk.yourcompany.shoppilot`) *before* the first store upload; it cannot change afterwards. It is in `android/app/build.gradle.kts` (`namespace` and `applicationId`).
 - **Version**: `version: 0.3.0` in `pubspec.yaml`. Raise the `+N` number for every store upload.
 - **Icon and name**: replace the default launcher icons and `windows/runner/resources/app_icon.ico` with ShopPilot's.
 - **Windows**: the app runs from the Release folder or an installer you make (for example with Inno Setup or MSIX). Code-signing certificate is optional but stops Windows SmartScreen warnings.
-- **Database file names** still say `xpertpos` internally so existing data keeps working. Rename only with a migration plan.
+- **Database file** is `shoppilot.db`. A database from before the rename is copied over on first start (`desktop_database.dart`).
 
 ## 4. Dependency findings still open
 
@@ -85,3 +85,22 @@ Status last tidied 2026-12-16. Everything in the V4 launch scope is built; what 
 
 
 Supplier accounts, supplier payments, branch transfers, staff and settings changes need a connection by design. The Figma file has not yet been updated for the Sync status screen (see DEVELOPMENT_STATUS.md, Stage 32).
+
+## 7. The browser version
+
+Build it from `mobile`:
+
+```powershell
+flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://your-server/api/v1
+```
+
+Upload the contents of `mobile\build\web` to any static host with HTTPS (sign-in storage needs a secure page), serve `.wasm` as `application/wasm`, and add the site's address to `CORS_ORIGINS` on the server.
+
+What is different from the Windows and Android apps:
+
+- **The local database is not encrypted.** Cached products, customers and unsent sales are readable by anyone who can use that browser profile. Do not recommend it for shared computers.
+- **Clearing the browser's site data deletes unsent sales.** Private windows lose them when closed.
+- **Use one tab.** Two tabs share one local database and have not been made safe together.
+- **Selling offline works while the app is loaded.** Opening or reloading the page needs the web host to be reachable.
+- **No receipt printer, cash drawer, camera barcode scanning or voice input.** USB barcode scanners type like a keyboard and are unaffected.
+- Sinhala and Tamil letters are drawn with a font the browser fetches from Google the first time they appear.

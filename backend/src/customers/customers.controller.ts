@@ -1,3 +1,5 @@
+import { UseInterceptors as Intercept } from '@nestjs/common';
+import { BackgroundInterceptor } from '../jobs/jobs';
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -19,6 +21,7 @@ export class CustomersController {
   }
 
   @Post('import')
+  @Intercept(BackgroundInterceptor)
   @Roles('OWNER', 'ADMIN', 'MANAGER')
   import(@CurrentUser() user: AuthUser, @Body() dto: ImportCustomersDto) {
     return this.customersService.import(user, dto);

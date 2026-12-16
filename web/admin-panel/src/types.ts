@@ -29,6 +29,7 @@ export interface Payment {
 }
 
 export interface BusinessRow {
+  id: string;
   name: string;
   owner?: { name: string; email: string } | null;
   createdAt: string;

@@ -62,6 +62,58 @@ class _ProductFormState extends State<ProductForm> {
   late bool _serial = _source?.trackSerial ?? _electronics;
   late final _warranty = TextEditingController(text: _source?.warrantyMonths?.toString() ?? (_electronics ? '12' : ''));
   late String? _image = _item?.imageBase64;
+  late final List<({TextEditingController name, TextEditingController value})> _attrs = [
+    for (final e in (_source?.attributes ?? <String, String>{}).entries) (name: TextEditingController(text: e.key), value: TextEditingController(text: e.value)),
+  ];
+
+  // Details that kind of shop often records.
+  static const _attrIdeas = {
+    'CLOTHING': ['Material', 'Fit'],
+    'COSMETICS': ['Shade', 'Skin type'],
+    'HARDWARE': ['Material', 'Size'],
+    'ELECTRONICS': ['Model', 'Colour'],
+    'STATIONERY': ['Colour', 'Size'],
+  };
+
+  void _addAttr([String name = '']) => setState(() => _attrs.add((name: TextEditingController(text: name), value: TextEditingController())));
+
+  Widget _attrSection(String? category) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
+        child: AppCard(
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              maintainState: true,
+              initiallyExpanded: _attrs.isNotEmpty,
+              title: Text(tr('Other details'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              subtitle: Text(tr('Anything else worth recording, such as material or shade'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+              children: [
+                for (var i = 0; i < _attrs.length; i++)
+                  Padding(
+                    key: ObjectKey(_attrs[i].name),
+                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                    child: Row(children: [
+                      Expanded(flex: 2, child: TextFormField(controller: _attrs[i].name, decoration: InputDecoration(labelText: tr('Detail')))),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(flex: 3, child: TextFormField(controller: _attrs[i].value, decoration: InputDecoration(labelText: tr('Value')))),
+                      IconButton(tooltip: tr('Remove'), icon: const Icon(LucideIcons.x, size: 18), onPressed: () => setState(() => _attrs.removeAt(i))),
+                    ]),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(spacing: AppSpace.sm, children: [
+                    for (final idea in _attrIdeas[category] ?? const <String>[])
+                      if (!_attrs.any((a) => a.name.text == tr(idea))) ActionChip(label: Text(tr(idea)), onPressed: () => _addAttr(tr(idea))),
+                    TextButton.icon(onPressed: _addAttr, icon: const Icon(LucideIcons.plus, size: 18), label: Text(tr('Add a detail'))),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
   bool _saving = false;
   late bool _bundle = _item?.isBundle ?? false;
   // What a bundle is made of: the product and how many of it go in.
@@ -116,7 +168,22 @@ class _ProductFormState extends State<ProductForm> {
     if (mounted) setState(() => _image = base64Encode(bytes));
   }
 
-  Future<void> _save() async {
+  /// Someone else changed the same fields while this form was open: the person decides.
+  Future<bool> _keepMine(String message) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Changed on another device')),
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Keep theirs'))),
+            ElevatedButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Save mine'))),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _save({bool overwrite = false}) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     final pos = context.read<PosProvider>();
@@ -136,6 +203,7 @@ class _ProductFormState extends State<ProductForm> {
       'trackSerial': _serial,
       if (int.tryParse(_warranty.text.trim()) != null || _item?.warrantyMonths != null) 'warrantyMonths': int.tryParse(_warranty.text.trim()) ?? 0,
       'variantName': _text(_variant),
+      if (_attrs.isNotEmpty || (_item?.attributes.isNotEmpty ?? false)) 'attributes': {for (final a in _attrs) if (a.name.text.trim().isNotEmpty && a.value.text.trim().isNotEmpty) a.name.text.trim(): a.value.text.trim()},
       if (widget.parent != null) 'parentId': widget.parent!.id,
       if (_units.isNotEmpty || (_item?.units.isNotEmpty ?? false)) 'units': [for (final u in _units) {'name': u.name.text.trim(), 'factor': double.parse(u.factor.text), if (double.tryParse(u.price.text) != null) 'price': double.parse(u.price.text)}],
       if (_bundle || (_item?.isBundle ?? false)) 'isBundle': _bundle,
@@ -150,7 +218,7 @@ class _ProductFormState extends State<ProductForm> {
       if (_item == null) {
         await pos.createItem(name: _name.text.trim(), category: _text(_category), basePrice: _number(_price)!, sku: _text(_sku), barcode: _text(_barcode), more: more);
       } else {
-        final sent = await pos.updateItem(_item!, name: _name.text.trim(), category: _text(_category), basePrice: _number(_price)!, sku: _text(_sku), barcode: _text(_barcode), more: more);
+        final sent = await pos.updateItem(_item!, name: _name.text.trim(), category: _text(_category), basePrice: _number(_price)!, sku: _text(_sku), barcode: _text(_barcode), more: more, overwrite: overwrite);
         if (!sent && mounted) {
           await context.read<SyncService>().refreshCounts();
           if (!mounted) return;
@@ -165,6 +233,14 @@ class _ProductFormState extends State<ProductForm> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
+      if (e is ApiException && e.code == 'EDIT_CONFLICT') {
+        final mine = await _keepMine(e.message);
+        if (!mounted) return;
+        if (mine) return _save(overwrite: true);
+        await pos.loadItems();
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       _say(e is ApiException ? e.message : tr('Could not save product'));
     }
   }
@@ -322,6 +398,7 @@ class _ProductFormState extends State<ProductForm> {
   Widget build(BuildContext context) {
     final business = context.watch<BusinessProvider>().business;
     final advanced = business?.advancedMode ?? false;
+    final wholesaleTax = business?.has('wholesaleTax') ?? false;
     final categories = context.watch<PosProvider>().categories;
     final canEdit = isManager(context.watch<AuthProvider>().role);
     const gap = SizedBox(height: AppSpace.md);
@@ -390,7 +467,7 @@ class _ProductFormState extends State<ProductForm> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.lg),
-          child: ElevatedButton(onPressed: _saving ? null : _save, child: Text(_saving ? tr('Saving…') : _item == null ? title : tr('Save'))),
+          child: ElevatedButton(onPressed: _saving ? null : () => _save(), child: Text(_saving ? tr('Saving…') : _item == null ? title : tr('Save'))),
         ),
       ),
       body: Align(
@@ -433,7 +510,7 @@ class _ProductFormState extends State<ProductForm> {
                   gap,
                   TextFormField(controller: _cost, keyboardType: decimal, decoration: InputDecoration(labelText: tr('Cost price (optional)')), validator: _money),
                   ListenableBuilder(listenable: Listenable.merge([_price, _cost]), builder: (_, __) => _margin()),
-                  if (advanced) ...[
+                  if (wholesaleTax) ...[
                   gap,
                   TextFormField(controller: _wholesale, keyboardType: decimal, decoration: InputDecoration(labelText: tr('Wholesale price (optional)')), validator: _money),
                   gap,
@@ -467,7 +544,7 @@ class _ProductFormState extends State<ProductForm> {
                   ),
                   if (advanced) ...[gap, extraF],
                 ]),
-                if (widget.parent == null && _item?.parentId == null && (advanced || _bundle))
+                if (widget.parent == null && _item?.parentId == null && ((business?.has('variantsBundles') ?? false) || _bundle))
                   section(tr('Bundle'), [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -478,7 +555,7 @@ class _ProductFormState extends State<ProductForm> {
                     ),
                     if (_bundle) _bundleSection(),
                   ]),
-                if (advanced && !_bundle && !_serial && widget.parent == null) section(tr('Other units'), [_unitsSection()]),
+                if ((business?.has('units') ?? false) && !_bundle && !_serial && widget.parent == null) section(tr('Other units'), [_unitsSection()]),
                 if (!_bundle) section(tr('Stock'), [
                   if (_unit == _ownUnit) ...[
                     TextFormField(controller: _unitName, maxLength: 12, decoration: InputDecoration(labelText: tr('Unit name, e.g. yard'), counterText: ''), onChanged: (_) => setState(() {}), validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null),
@@ -489,6 +566,7 @@ class _ProductFormState extends State<ProductForm> {
                   if (advanced) ...[serialF, warrantyF],
                 ]),
                 if (!advanced && !_bundle) moreOptions,
+                if (!_bundle) _attrSection(business?.shopCategory),
               ]),
             ),
           ),

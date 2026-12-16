@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/xlsx.dart';
+import 'package:shoppilot/core/xlsx.dart';
 
 void main() {
   test('an xlsx file is a valid zip with the rows in it', () async {

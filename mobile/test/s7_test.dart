@@ -3,19 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/item.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/core/printer.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
-import 'package:xpertpos/features/home/destinations.dart';
-import 'package:xpertpos/features/items/product_form.dart';
-import 'package:xpertpos/features/pos/pos_provider.dart';
-import 'package:xpertpos/features/purchases/receive_screen.dart';
-import 'package:xpertpos/features/suppliers/suppliers_provider.dart';
-import 'package:xpertpos/features/widgets/item_picker.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/item.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/core/printer.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
+import 'package:shoppilot/features/home/destinations.dart';
+import 'package:shoppilot/features/items/product_form.dart';
+import 'package:shoppilot/features/pos/pos_provider.dart';
+import 'package:shoppilot/features/purchases/receive_screen.dart';
+import 'package:shoppilot/features/suppliers/suppliers_provider.dart';
+import 'package:shoppilot/features/widgets/item_picker.dart';
 
 void main() {
   setUpAll(() async {

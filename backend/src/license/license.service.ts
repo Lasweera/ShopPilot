@@ -1,3 +1,4 @@
+import { keepFile } from '../common/files';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import type { AuthUser } from '../auth/strategies/jwt.strategy';
@@ -108,7 +109,7 @@ export class LicenseService {
     if (dto.receiptBase64) this.checkReceipt(dto.receiptBase64);
     await this.prisma.$transaction(async (tx) => {
       await tx.paymentSubmission.create({
-        data: { orderId, transferDate: when, amount: dto.amount, bankReference: dto.bankReference.trim(), receiptBase64: dto.receiptBase64 },
+        data: { orderId, transferDate: when, amount: dto.amount, bankReference: dto.bankReference.trim(), receiptBase64: await keepFile('payment-slips', dto.receiptBase64) },
       });
       await tx.licenseOrder.update({ where: { id: orderId }, data: { status: 'PAYMENT_SUBMITTED' } });
       await audit(tx, user, 'LICENSE_PAYMENT', `Submitted a transfer for order ${order.reference}`);

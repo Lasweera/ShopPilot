@@ -1,3 +1,4 @@
+import { openFile } from '../common/files';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateBusinessDto } from './dto';
@@ -39,6 +40,12 @@ const BUSINESS_SELECT = { publicReceipts: true, receiptHeader: true, receiptShow
   invoicePrefix: true,
   invoiceDigits: true,
   nextInvoiceNumber: true,
+  paymentTypes: true,
+  features: true,
+  nextTaxRate: true,
+  nextTaxFrom: true,
+  dateFormat: true,
+  numberFormat: true,
 };
 
 @Injectable()
@@ -115,6 +122,10 @@ export class BusinessService {
       db.itemUnit.findMany({ where: { item: { businessId } } }),
       db.storageLocation.findMany({ where }),
     ]);
+    // A backup carries the pictures themselves, so it still opens on another server.
+    for (const e of expenses) {
+      if (e.attachmentBase64) e.attachmentBase64 = await openFile(businessId, e.attachmentBase64).catch(() => null);
+    }
     return { exportedAt: new Date(), business, staff, items, inventory, suppliers, purchases, supplierPayments, purchaseOrders, customers, customerGroups, customerPayments, orders, sales, returns, expenses, shifts, movements, branches, transfers, serialNumbers, audit, purchaseReturns, specialOrders, specialOrderLines, specialOrderPayments, bundleComponents, itemUnits, storageLocations };
   }
 
@@ -164,6 +175,12 @@ export class BusinessService {
         invoicePrefix: dto.invoicePrefix,
         invoiceDigits: dto.invoiceDigits,
         nextInvoiceNumber: dto.nextInvoiceNumber,
+        paymentTypes: dto.paymentTypes,
+        features: dto.features,
+        nextTaxRate: dto.nextTaxRate,
+        nextTaxFrom: dto.nextTaxFrom,
+        dateFormat: dto.dateFormat,
+        numberFormat: dto.numberFormat,
         publicReceipts: dto.publicReceipts,
         receiptHeader: dto.receiptHeader,
         receiptShowLogo: dto.receiptShowLogo,

@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import '../returns/return_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/models/sale.dart';
@@ -48,7 +49,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     }
   }
 
-  String _formatDateTime(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}  ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  String _formatDateTime(DateTime d) => AppFormat.dateTime(d);
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +106,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       TableColumn(tr('Items'), (r) => Text(items(r))),
                       TableColumn(tr('Table'), (r) => Text(r.table ?? '—')),
                       TableColumn(tr('Status'), status, flex: 3),
-                      TableColumn(tr('Total'), (r) => Text(r.total.toStringAsFixed(2)), numeric: true),
+                      TableColumn(tr('Total'), (r) => Text(AppFormat.money(r.total)), numeric: true),
                     ],
                     card: (r) => ListRowCard(
                       onTap: () => open(r),
@@ -113,7 +114,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       color: r.pending != null ? AppColors.warning : null,
                       title: '${items(r)}${r.table != null ? ' · Table ${r.table}' : ''}',
                       subtitle: '${r.pending != null ? 'Waiting to sync · ' : ''}${r.refunded > 0 ? 'Refunded ${r.refunded.toStringAsFixed(2)} · ' : ''}${_formatDateTime(r.time.toLocal())}',
-                      trailing: RowValue(r.total.toStringAsFixed(2)),
+                      trailing: RowValue(AppFormat.money(r.total)),
                     ),
                   ),
                 )),

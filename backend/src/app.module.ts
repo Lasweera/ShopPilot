@@ -4,8 +4,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 import './common/decimal';
+import { rateLimits } from './common/rate-limit';
 import { AppController } from './app.controller';
 import { AuditModule } from './audit/audit.module';
+import { JobsModule } from './jobs/jobs';
+import { MetricsController } from './monitoring/monitoring';
 import { BranchesModule } from './branches/branches.module';
 import { ExternalModule } from './external/external.module';
 import { InsightsModule } from './insights/insights.module';
@@ -39,10 +42,8 @@ import { CustomersModule } from './customers/customers.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
 
-    // Global rate limit: 100 requests/minute/IP. AuthController overrides
-    // this with a much stricter limit on login/register specifically.
-    // Rate limits stay on everywhere except the automated tests, which sign in far more often than a person.
-    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 100 }], skipIf: () => process.env.NODE_ENV === 'test' }),
+    // Per signed-in till, or per address otherwise. AuthController sets much stricter limits on signing in.
+    ThrottlerModule.forRoot(rateLimits),
 
     PrismaModule,
     MailModule,
@@ -72,9 +73,10 @@ import { CustomersModule } from './customers/customers.module';
     SupportModule,
     AdminModule,
     PurchasingModule,
+    JobsModule,
   ],
 
-  controllers: [AppController],
+  controllers: [AppController, MetricsController],
 
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

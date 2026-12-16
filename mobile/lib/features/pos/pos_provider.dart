@@ -294,7 +294,8 @@ class PosProvider extends ChangeNotifier {
 
   /// A missing category, SKU or barcode clears it. With no connection the change is kept on this device and sent
   /// later (the item list shows it at once). True when the server has it; false when it is waiting to be sent.
-  Future<bool> updateItem(Item item, {required String name, String? category, required double basePrice, String? sku, String? barcode, Map<String, dynamic> more = const {}}) async {
+  /// [overwrite] saves every field as given, even where another device changed it meanwhile.
+  Future<bool> updateItem(Item item, {required String name, String? category, required double basePrice, String? sku, String? barcode, Map<String, dynamic> more = const {}, bool overwrite = false}) async {
     final body = <String, dynamic>{
       ...more,
       'name': name,
@@ -303,7 +304,15 @@ class PosProvider extends ChangeNotifier {
       'sku': sku ?? '',
       'barcode': barcode ?? '',
     };
-    if (LocalDatabase.isLocalId(item.id)) {
+    final local = LocalDatabase.isLocalId(item.id);
+    if (!local && !overwrite) {
+      body['base'] = {
+        'name': item.name, 'category': item.category, 'basePrice': item.basePrice, 'costPrice': item.costPrice,
+        'wholesalePrice': item.wholesalePrice, 'taxRate': item.taxRate, 'minStock': item.minStock, 'sku': item.sku,
+        'barcode': item.barcode, 'brand': item.brand, 'description': item.description, 'variantName': item.variantName,
+      };
+    }
+    if (local) {
       // Not sent yet, so the waiting copy is simply changed.
       final waiting = await LocalDatabase.readOutboxPayload(item.id);
       if (waiting == null) throw ApiException(0, tr('Let this item sync before editing it.'));
@@ -330,7 +339,7 @@ class PosProvider extends ChangeNotifier {
       }
     }
     await LocalDatabase.enqueue(id: const Uuid().v4(), type: 'API_CALL', payload: {'summary': tr('Edit product: {0}', [name]), 'path': '/items/${item.id}', 'body': body, 'method': 'PATCH'});
-    await _showEdited(item.id, body);
+    await _showEdited(item.id, {...body}..remove('base'));
     return false;
   }
 
@@ -636,7 +645,7 @@ class PosProvider extends ChangeNotifier {
       cashierName: cashierName,
       customerName: customer?.name,
       items: lines,
-      payments: payments.map((p) => SalePayment(method: p['method'], amount: (p['amount'] as num).toDouble())).toList(),
+      payments: payments.map((p) => SalePayment(method: p['method'], label: p['label'] as String?, amount: (p['amount'] as num).toDouble())).toList(),
     );
 
     await _readCachedStock();

@@ -1,4 +1,4 @@
-# XpertPOS - Flutter App
+# ShopPilot - Flutter App
 
 ## Setup
 
@@ -7,7 +7,7 @@ flutter pub get
 ```
 
 `lib/core/api/api_config.dart` currently points at the deployed backend:
-`https://xpertpos-db.onrender.com/api/v1`. This is a real, reachable
+`https://your-server.example.com/api/v1`. This is a real, reachable
 HTTPS URL, so a built APK works on any network — no LAN/ngrok caveats.
 
 > **Render free/hobby tier spins down when idle.** The first request
@@ -35,7 +35,7 @@ description in `ios/Runner/Info.plist` (add after running `flutter create .`):
 
 ```xml
 <key>NSPhotoLibraryUsageDescription</key>
-<string>XpertPOS needs access to your photos to set a profile or business logo.</string>
+<string>ShopPilot needs access to your photos to set a profile or business logo.</string>
 ```
 
 ## Run

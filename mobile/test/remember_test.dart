@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/staff/roles_screen.dart';
-import 'package:xpertpos/features/staff/staff_provider.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/staff/roles_screen.dart';
+import 'package:shoppilot/features/staff/staff_provider.dart';
 
 class FakeApi extends ApiClient {
   final posted = <(String, Map<String, dynamic>)>[];

@@ -1,3 +1,4 @@
+import '../widgets/template_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -73,7 +74,8 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
       _message = null;
     });
     try {
-      final result = await context.read<ApiClient>().post('/items/import', body: {'rows': rows});
+      final api = context.read<ApiClient>();
+      final result = rows.length > 200 ? await api.inBackground('/items/import', body: {'rows': rows}) : await api.post('/items/import', body: {'rows': rows});
       final errors = result['errors'] as List;
       if (!mounted) return;
       setState(() {
@@ -97,6 +99,8 @@ class _ImportProductsScreenState extends State<ImportProductsScreen> {
           Text(tr('Copy the cells from your spreadsheet, including the heading row, and paste them here.')),
           const SizedBox(height: AppSpace.sm),
           Text(tr('Columns: {0}. Name and Price are required. A product with the same SKU or barcode is updated.', [_headings.join(', ')]), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          TemplateButtons(label: tr('Products template'), file: 'products-template', rows: const [_headings, ['Ceylon tea 100g', 'Grocery', 'Dilmah', 'pc', 'TEA-100', '4791234567890', 450, 360, 10, 0]]),
+          TemplateButtons(label: tr('Opening stock template'), file: 'opening-stock-template', rows: const [['Name', 'Price', 'Cost', 'SKU', 'Stock'], ['Ceylon tea 100g', 450, 360, 'TEA-100', 24]]),
           const SizedBox(height: AppSpace.md),
           TextField(controller: _text, minLines: 8, maxLines: 16, keyboardType: TextInputType.multiline, decoration: const InputDecoration(hintText: 'Name,Price,Barcode,Stock\nCeylon tea,450,479000,12')),
           const SizedBox(height: AppSpace.md),

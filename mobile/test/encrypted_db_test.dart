@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:xpertpos/core/offline/local_database.dart';
+import 'package:shoppilot/core/offline/local_database.dart';
 
 const _key = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 
@@ -18,7 +18,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
     final dir = await Directory.systemTemp.createTemp('enc');
     await databaseFactory.setDatabasesPath(dir.path);
-    path = join(dir.path, 'xpertpos.db');
+    path = join(dir.path, 'shoppilot.db');
     LocalDatabase.keyProvider = () async => _key;
     await LocalDatabase.closeForTest();
   });

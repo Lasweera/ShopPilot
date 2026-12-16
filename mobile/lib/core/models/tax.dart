@@ -13,7 +13,7 @@ class Pricing {
 
   factory Pricing.of(Business? b) => b == null
       ? const Pricing()
-      : Pricing(taxName: b.taxName, taxRate: b.taxRate, inclusive: b.taxInclusive, rounding: b.cashRounding, currency: b.currencySymbol);
+      : Pricing(taxName: b.taxName, taxRate: b.currentTaxRate, inclusive: b.taxInclusive, rounding: b.cashRounding, currency: b.currencySymbol);
 }
 
 class Bill {

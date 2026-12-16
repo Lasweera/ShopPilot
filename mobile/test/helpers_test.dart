@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/item.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/features/helpers/product_card.dart';
-import 'package:xpertpos/features/pos/pos_provider.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/item.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/features/helpers/product_card.dart';
+import 'package:shoppilot/features/pos/pos_provider.dart';
 
 class FakeApi extends ApiClient {
   Map<String, dynamic> card = {};

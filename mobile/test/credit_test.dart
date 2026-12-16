@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/features/pos/checkout_dialog.dart';
-import 'package:xpertpos/features/widgets/import_contacts_screen.dart';
+import 'package:shoppilot/features/pos/checkout_dialog.dart';
+import 'package:shoppilot/features/widgets/import_contacts_screen.dart';
 
 void main() {
   test('contact rows are read by their headings', () {

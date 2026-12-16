@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, Matches, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, IsPositive } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsDateString, ValidateIf, IsBoolean, IsIn, Matches, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, IsPositive } from 'class-validator';
 
 export class UpdateBusinessDto {
   @IsOptional()
@@ -128,6 +128,40 @@ export class UpdateBusinessDto {
   @Min(3)
   @Max(9)
   invoiceDigits?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(30, { each: true })
+  paymentTypes?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsIn(['specialOrders', 'transfers', 'stockValue', 'wholesaleTax', 'variantsBundles', 'units', 'customerCredit'], { each: true })
+  features?: string[];
+
+  // Both together schedule a new rate; both null cancel it.
+  @IsOptional()
+  @ValidateIf((o) => o.nextTaxRate !== null)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  nextTaxRate?: number | null;
+
+  @IsOptional()
+  @ValidateIf((o) => o.nextTaxFrom !== null)
+  @IsDateString()
+  nextTaxFrom?: string | null;
+
+  @IsOptional()
+  @IsIn(['YMD', 'DMY', 'MDY'])
+  dateFormat?: string;
+
+  @IsOptional()
+  @IsIn(['PLAIN', 'COMMA'])
+  numberFormat?: string;
 
   @IsOptional()
   @IsInt()

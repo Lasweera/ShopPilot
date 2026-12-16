@@ -42,6 +42,7 @@ class AuthProvider extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
+      var serverUnreachable = false;
       if (_connectivity.isOnline) {
         try {
           final result = await _api.post('/auth/login', body: {'email': normalizedEmail, 'password': password, if (code != null) 'code': code, 'deviceId': await _api.deviceId(), 'deviceName': _api.deviceName}, auth: false);
@@ -60,11 +61,14 @@ class AuthProvider extends ChangeNotifier {
           rethrow;
         } catch (_) {
           // network-layer failure despite isOnline reading true - fall through to offline check
+          serverUnreachable = true;
         }
       }
 
       final offlineSession = await OfflineAuthStore.tryOfflineLogin(email: normalizedEmail, password: password);
       if (offlineSession == null) {
+        // The server never answered, so nothing is known about the password.
+        if (serverUnreachable) throw ApiException(0, tr('Can\'t reach the server. Check your connection and try again.'));
         throw ApiException(
           401,
           _connectivity.isOnline

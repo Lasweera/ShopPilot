@@ -113,6 +113,12 @@ class SplitPaymentLineDto {
   @IsNumber()
   @IsPositive()
   amount: number;
+
+  // The shop's own name for an OTHER payment, such as "Cheque".
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  label?: string;
 }
 
 export class CheckoutOrderDto {

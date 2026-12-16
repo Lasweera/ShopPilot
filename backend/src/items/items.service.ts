@@ -17,7 +17,38 @@ function clean<T extends { sku?: string | null; barcode?: string | null; extraBa
   if (out.sku !== undefined) out.sku = out.sku?.trim() || null;
   if (out.barcode !== undefined) out.barcode = out.barcode?.trim() || null;
   if (out.extraBarcodes) out.extraBarcodes = [...new Set(out.extraBarcodes.map((c) => c.trim()).filter(Boolean))];
+  const attrs = (out as { attributes?: Record<string, unknown> }).attributes;
+  if (attrs) {
+    // Text only, trimmed and bounded: this is for a handful of short details.
+    const tidy = Object.entries(attrs).map(([k, v]) => [String(k).trim().slice(0, 40), String(v ?? '').trim().slice(0, 120)]).filter(([k, v]) => k && v);
+    (out as { attributes?: Record<string, string> }).attributes = Object.fromEntries(tidy.slice(0, 20));
+  }
   return out;
+}
+
+/** The fields two devices can clash over, with the name a shop owner knows them by. */
+const EDITABLE: Record<string, string> = {
+  name: 'name', category: 'category', basePrice: 'selling price', costPrice: 'cost price', wholesalePrice: 'wholesale price',
+  taxRate: 'tax rate', minStock: 'low stock level', sku: 'SKU', barcode: 'barcode', brand: 'brand', description: 'description', variantName: 'variant',
+};
+const comparable = (v: unknown) => (v === null || v === undefined || v === '' ? '' : String(typeof v === 'object' ? Number(v) : v));
+
+/**
+ * Field by field: a field this device did not touch keeps whatever is stored now, and a field changed
+ * both here and elsewhere (to different values) is refused so a person can choose.
+ */
+function mergeEdit(data: Record<string, any>, base: Record<string, unknown> | undefined, now: Record<string, any>) {
+  if (!base) return;
+  const clashes: string[] = [];
+  for (const [key, label] of Object.entries(EDITABLE)) {
+    if (!(key in data) || !(key in base)) continue;
+    const mine = comparable(data[key]), was = comparable(base[key]), current = comparable(now[key]);
+    if (mine === was) delete data[key];
+    else if (current !== was && current !== mine) clashes.push(`${label} is now ${current || 'empty'}`);
+  }
+  if (clashes.length) {
+    throw new ConflictException({ statusCode: 409, code: 'EDIT_CONFLICT', message: `${now.name} was changed on another device: ${clashes.join(', ')}` });
+  }
 }
 
 function duplicateCodeError(err: unknown): never {
@@ -206,7 +237,8 @@ export class ItemsService {
 
   async update(user: AuthUser, id: string, dto: UpdateItemDto) {
     const before = await this.findOne(user.businessId, id);
-    const { components, units, ...data } = clean(dto);
+    const { components, units, base, ...data } = clean(dto);
+    mergeEdit(data, base, before);
     await this.check(user.businessId, data, id);
     if (units !== undefined) this.checkUnits(units, { isBundle: data.isBundle ?? before.isBundle, trackSerial: data.trackSerial ?? before.trackSerial, unit: data.unit ?? before.unit });
     if (data.isBundle !== undefined && data.isBundle !== before.isBundle) {
@@ -255,9 +287,9 @@ export class ItemsService {
   }
 
   async duplicate(user: AuthUser, id: string) {
-    const { id: _, createdAt, updatedAt, archivedAt, sku, barcode, extraBarcodes, components, units, ...copy } = await this.findOne(user.businessId, id);
+    const { id: _, createdAt, updatedAt, archivedAt, sku, barcode, extraBarcodes, components, units, attributes, ...copy } = await this.findOne(user.businessId, id);
     return this.prisma.$transaction(async (tx) => {
-      const made = await tx.item.create({ data: { ...copy, name: `${copy.name} (copy)` } });
+      const made = await tx.item.create({ data: { ...copy, attributes: attributes ?? undefined, name: `${copy.name} (copy)` } });
       // A copied bundle is made of the same parts.
       if (components.length) await tx.bundleComponent.createMany({ data: components.map((c) => ({ itemId: c.itemId, quantity: c.quantity, bundleId: made.id })) });
       if (units.length) await tx.itemUnit.createMany({ data: units.map((u) => ({ name: u.name, factor: u.factor, price: u.price, itemId: made.id })) });

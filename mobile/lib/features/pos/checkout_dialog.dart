@@ -21,7 +21,9 @@ class CheckoutDialog extends StatefulWidget {
   final double storeCredit;
   /// What the customer's points are worth; zero hides paying with points.
   final double pointsValue;
-  const CheckoutDialog({super.key, required this.total, this.creditCustomer, this.creditLeft, this.storeCredit = 0, this.pointsValue = 0});
+  /// The shop's own ways of being paid, recorded as Other with this name.
+  final List<String> ownTypes;
+  const CheckoutDialog({super.key, this.ownTypes = const [], required this.total, this.creditCustomer, this.creditLeft, this.storeCredit = 0, this.pointsValue = 0});
 
   @override
   State<CheckoutDialog> createState() => _CheckoutDialogState();
@@ -29,6 +31,9 @@ class CheckoutDialog extends StatefulWidget {
 
 class _CheckoutDialogState extends State<CheckoutDialog> {
   String _method = 'CASH';
+
+  // One of the shop's own types travels as "OTHER" with its name.
+  Map<String, dynamic> _payment() => _method.startsWith('own:') ? {'method': 'OTHER', 'label': _method.substring(4), 'amount': _amount} : {'method': _method, 'amount': _amount};
   final _amountController = TextEditingController();
   final List<Map<String, dynamic>> _added = [];
 
@@ -70,7 +75,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
 
   void _addPayment() {
     setState(() {
-      _added.add({'method': _method, 'amount': _amount});
+      _added.add(_payment());
       _fillRemaining();
     });
   }
@@ -85,7 +90,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
         ? null
         : () => Navigator.of(context).pop(<Map<String, dynamic>>[
               ..._added,
-              if (_amount > 0) {'method': _method, 'amount': _amount},
+              if (_amount > 0) _payment(),
             ]);
 
     final form = Column(
@@ -96,7 +101,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
         FittedBox(fit: BoxFit.scaleDown, child: Text(_remaining.toStringAsFixed(2), style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700))),
         for (var i = 0; i < _added.length; i++)
           Row(children: [
-            Expanded(child: Text(tr(paymentMethodLabels[_added[i]['method']]!))),
+            Expanded(child: Text(_added[i]['label'] as String? ?? tr(paymentMethodLabels[_added[i]['method']]!))),
             Text((_added[i]['amount'] as double).toStringAsFixed(2)),
             IconButton(
               tooltip: tr('Remove payment'),
@@ -114,6 +119,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
           runSpacing: 8,
           children: {
             ...moneyMethods,
+            for (final t in widget.ownTypes) 'own:$t': t,
             if (widget.creditCustomer != null) 'CREDIT': tr('On account'),
             if (widget.pointsValue > 0) 'POINTS': tr('Points'),
           }

@@ -1,4 +1,4 @@
-# XpertPOS - Backend (NestJS + Prisma)
+# ShopPilot - Backend (NestJS + Prisma)
 
 Multi-tenant POS SaaS API. Every business-owned table carries a
 `businessId`, and every query is scoped to the caller's own business via

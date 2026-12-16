@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import 'package:flutter/material.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_theme.dart';
@@ -100,10 +101,7 @@ class MoneyField extends StatelessWidget {
       );
 }
 
-String shortDate(DateTime d) {
-  final t = d.toLocal();
-  return '${t.day}/${t.month}/${t.year}';
-}
+String shortDate(DateTime d) => AppFormat.date(d);
 
 String shortDateTime(DateTime d) {
   final t = d.toLocal();

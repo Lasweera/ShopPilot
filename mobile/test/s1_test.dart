@@ -3,17 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'screens_test.dart' show fonts;
 import 'money_test.dart' show FakeApi;
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/csv.dart';
-import 'package:xpertpos/core/models/item.dart';
-import 'package:xpertpos/core/models/tax.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/theme/app_theme.dart';
-import 'package:xpertpos/features/auth/auth_provider.dart';
-import 'package:xpertpos/features/business/business_provider.dart';
-import 'package:xpertpos/features/items/product_form.dart';
-import 'package:xpertpos/features/items/product_tools.dart';
-import 'package:xpertpos/features/pos/pos_provider.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/csv.dart';
+import 'package:shoppilot/core/models/item.dart';
+import 'package:shoppilot/core/models/tax.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/theme/app_theme.dart';
+import 'package:shoppilot/features/auth/auth_provider.dart';
+import 'package:shoppilot/features/business/business_provider.dart';
+import 'package:shoppilot/features/items/product_form.dart';
+import 'package:shoppilot/features/items/product_tools.dart';
+import 'package:shoppilot/features/pos/pos_provider.dart';
 
 void main() {
   setUpAll(() async {

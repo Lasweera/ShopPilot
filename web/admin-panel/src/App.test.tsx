@@ -89,3 +89,37 @@ describe('licence actions', () => {
     expect(screen.getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
   });
 });
+
+describe("a shop's data export", () => {
+  const rows = [{ id: 'b1', name: 'Corner Shop', createdAt: '2026-12-01T10:00:00Z', licenseStatus: 'ACTIVE', devices: 1 }];
+
+  it('asks for a reason and a confirmation before anything is downloaded', async () => {
+    sessionStorage.setItem('sp-admin-session', JSON.stringify({ token: 't1', admin: { name: 'Ada', role: 'SUPER_ADMIN' } }));
+    const calls = fakeApi({ '/businesses': rows, '/businesses/b1/export': {} });
+    URL.createObjectURL = vi.fn(() => 'blob:test');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderApp(<App />, '/businesses');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Export data' }));
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    expect(await screen.findByText('Write a reason.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/reason/i), 'Owner asked by email');
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    expect(await screen.findByText('Tick the box to confirm.')).toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith('/export'))).toBe(false);
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    const c = calls.find((x) => x.url === '/businesses/b1/export');
+    expect(JSON.parse(String(c?.init?.body))).toEqual({ reason: 'Owner asked by email' });
+    click.mockRestore();
+  });
+
+  it('is not offered to other roles', async () => {
+    sessionStorage.setItem('sp-admin-session', JSON.stringify(admin));
+    fakeApi({ '/businesses': rows });
+    renderApp(<App />, '/businesses');
+    expect(await screen.findByText('Corner Shop')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export data' })).not.toBeInTheDocument();
+  });
+});

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xpertpos/core/models/cart.dart';
-import 'package:xpertpos/core/models/item.dart';
+import 'package:shoppilot/core/models/cart.dart';
+import 'package:shoppilot/core/models/item.dart';
 
 void main() {
   test('below cost counts the line discount and needs a known cost', () {

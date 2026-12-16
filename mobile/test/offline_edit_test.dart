@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:xpertpos/core/api/api_client.dart';
-import 'package:xpertpos/core/models/item.dart';
-import 'package:xpertpos/core/offline/connectivity_provider.dart';
-import 'package:xpertpos/core/offline/local_database.dart';
-import 'package:xpertpos/core/offline/sync_service.dart';
-import 'package:xpertpos/features/pos/pos_provider.dart';
+import 'package:shoppilot/core/api/api_client.dart';
+import 'package:shoppilot/core/models/item.dart';
+import 'package:shoppilot/core/offline/connectivity_provider.dart';
+import 'package:shoppilot/core/offline/local_database.dart';
+import 'package:shoppilot/core/offline/sync_service.dart';
+import 'package:shoppilot/features/pos/pos_provider.dart';
 
 class FakeApi extends ApiClient {
   final patched = <(String, Map<String, dynamic>)>[];

@@ -1,3 +1,4 @@
+import '../../core/format.dart';
 import '../../core/offline/local_database.dart';
 import '../../core/api/api_client.dart';
 import 'dart:convert';
@@ -131,7 +132,7 @@ class _PosScreenState extends State<PosScreen> {
     // Only the server keeps what people owe and their points.
     final creditCustomer = online ? pos.customer?.name : null;
     final pointsValue = online && (business?.loyaltyEnabled ?? false) ? roundMoney((pos.customer?.points ?? 0) * business!.pointValue) : 0.0;
-    final payments = await showDialog<List<Map<String, dynamic>>>(context: context, builder: (_) => CheckoutDialog(total: pos.total, creditCustomer: creditCustomer, creditLeft: pos.customer?.creditLeft, storeCredit: pos.customer?.storeCredit ?? 0, pointsValue: pointsValue));
+    final payments = await showDialog<List<Map<String, dynamic>>>(context: context, builder: (_) => CheckoutDialog(ownTypes: business?.paymentTypes ?? const [], total: pos.total, creditCustomer: creditCustomer, creditLeft: pos.customer?.creditLeft, storeCredit: pos.customer?.storeCredit ?? 0, pointsValue: pointsValue));
     if (payments == null || !mounted) return;
 
     try {
@@ -366,7 +367,7 @@ class _CartBar extends StatelessWidget {
                 const Icon(LucideIcons.shoppingCart, color: Colors.white, size: 22),
                 const SizedBox(width: 10),
                 Expanded(child: Text(tr(count == 1 ? '{0} item' : '{0} items', [count]), style: style)),
-                Text(total.toStringAsFixed(2), style: style.copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
+                Text(AppFormat.money(total), style: style.copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
               ]),
             ),
           ),
@@ -425,7 +426,7 @@ class _ItemGrid extends StatelessWidget {
                       IconTile(text: item.name, size: 34),
                       const SizedBox(height: 6),
                       Expanded(child: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13, height: 1.2))),
-                      Text(item.basePrice.toStringAsFixed(2), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontFeatures: tabularFigures)),
+                      Text(AppFormat.money(item.basePrice), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, fontFeatures: tabularFigures)),
                       Text(
                         onHand <= 0 ? tr('Out of stock') : low ? tr('Low: {0} left', [fmtQty(onHand)]) : tr('{0} left', [fmtQty(onHand)]),
                         maxLines: 1,
@@ -570,7 +571,7 @@ class _CartPanel extends StatelessWidget {
                                   ? OutlinedButton(onPressed: () => askQuantity(context, line.item), child: Text('${fmtQty(line.quantity)} ${line.item.unit}'))
                                   : _QtyStepper(quantity: line.quantity, onDecrement: () => context.read<PosProvider>().decrementCart(line.item, line.unit), onIncrement: () => line.unit != null ? addWithUnit(context, line.item, preselect: line.unit) : addItemToCart(context, line.item)),
                               const SizedBox(width: 8),
-                              SizedBox(width: 56, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(line.total.toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w600)))),
+                              SizedBox(width: 56, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(AppFormat.money(line.total), style: const TextStyle(fontWeight: FontWeight.w600)))),
                               PopupMenuButton<String>(
                                 tooltip: tr('Line options'),
                                 padding: EdgeInsets.zero,
@@ -602,16 +603,16 @@ class _CartPanel extends StatelessWidget {
                 if (pos.totalDiscount > 0)
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text(tr('Discount'), style: const TextStyle(color: AppColors.muted)),
-                    Text('-${pos.totalDiscount.toStringAsFixed(2)}', style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w600)),
+                    Text('-${AppFormat.money(pos.totalDiscount)}', style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w600)),
                   ]),
                 if (pos.bill.tax > 0)
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text(pos.pricing.inclusive ? tr('Includes {0}', [pos.pricing.taxName]) : pos.pricing.taxName, style: const TextStyle(color: AppColors.muted)),
-                    Text(pos.bill.tax.toStringAsFixed(2), style: const TextStyle(color: AppColors.muted)),
+                    Text(AppFormat.money(pos.bill.tax), style: const TextStyle(color: AppColors.muted)),
                   ]),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Text(tr('Total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                  Text(pos.total.toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 28)),
+                  Text(AppFormat.money(pos.total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 28)),
                 ]),
                 const SizedBox(height: 10),
                 Row(children: [
@@ -628,7 +629,7 @@ class _CartPanel extends StatelessWidget {
                 const SizedBox(height: 8),
                 ElevatedButton(
                   onPressed: empty ? null : onPay,
-                  child: Text(empty ? tr('Charge') : tr('Charge {0}', [pos.total.toStringAsFixed(2)])),
+                  child: Text(empty ? tr('Charge') : tr('Charge {0}', [AppFormat.money(pos.total)])),
                 ),
               ],
             ),
