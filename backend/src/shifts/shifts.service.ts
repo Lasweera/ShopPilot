@@ -114,11 +114,13 @@ export class ShiftsService {
       tenders: storedTenders(s),
       reviewedBy: s.reviewedBy,
       reviewedAt: s.reviewedAt,
+      reviewOutcome: s.reviewOutcome,
+      reviewNote: s.reviewNote,
     }));
   }
 
   /** A manager confirms they have seen a closed shift and its differences. */
-  async review(user: AuthUser, id: string) {
+  async review(user: AuthUser, id: string, dto: { outcome?: 'OK' | 'FOLLOW_UP'; note?: string } = {}) {
     const shift = await this.prisma.shift.findFirst({ where: { id, businessId: user.businessId } });
     if (!shift) throw new NotFoundException('Shift not found');
     if (!shift.closedAt) throw new BadRequestException('Close the shift first');
@@ -127,8 +129,10 @@ export class ShiftsService {
     }
     if (!shift.reviewedAt) {
       const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.userId } });
-      await this.prisma.shift.update({ where: { id }, data: { reviewedBy: me.name, reviewedAt: new Date() } });
-      await audit(this.prisma, user, 'SHIFT_REVIEW', `Checked a shift`, id);
+      const outcome = dto.outcome ?? 'OK';
+      const note = dto.note?.trim() || null;
+      await this.prisma.shift.update({ where: { id }, data: { reviewedBy: me.name, reviewedAt: new Date(), reviewOutcome: outcome, reviewNote: note } });
+      await audit(this.prisma, user, 'SHIFT_REVIEW', outcome === 'OK' ? 'Checked a shift' : `Checked a shift, needs follow-up${note ? `: ${note}` : ''}`, id);
     }
     return this.history(user);
   }

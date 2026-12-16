@@ -5,7 +5,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthUser } from '../auth/strategies/jwt.strategy';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ShiftsService } from './shifts.service';
-import { CashMovementDto, CloseShiftDto, OpenShiftDto } from './shifts.dto';
+import { CashMovementDto, CloseShiftDto, OpenShiftDto, ReviewShiftDto } from './shifts.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('shifts')
@@ -34,8 +34,8 @@ export class ShiftsController {
 
   @Post(':id/review')
   @Roles('OWNER', 'ADMIN', 'MANAGER')
-  review(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.shiftsService.review(user, id);
+  review(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: ReviewShiftDto) {
+    return this.shiftsService.review(user, id, dto);
   }
 
   @Post('close')

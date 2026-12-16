@@ -87,9 +87,10 @@ export class PurchasingService {
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .map((e) => ({ ...e, balance: (balance = money(balance + e.change)) }))
       .reverse();
-    const charges = purchases.map((x) => ({ date: x.invoiceDate ?? x.createdAt, amount: Number(x.totalAmount) }));
+    const charges = purchases.map((x) => ({ date: x.invoiceDate ?? x.createdAt, amount: Number(x.totalAmount), due: x.dueDate, label: x.invoiceNumber ?? '' }));
     const settled = money([...payments.map((x) => Number(x.amount)), ...returns.map((x) => Number(x.total))].reduce((n, a) => n + a, 0));
-    return { ...supplier, ...dues(charges, settled, supplier.termDays), balance, statement };
+    const { overdue, dueDate, open } = dues(charges, settled, supplier.termDays);
+    return { ...supplier, overdue, dueDate, openInvoices: open, balance, statement };
   }
 
   /** What is owed to each supplier that has any history. */
@@ -108,13 +109,33 @@ export class PurchasingService {
 
   /** Past-due amounts, for the suppliers that have any. */
   async supplierOverdue(businessId: string) {
-    const suppliers = await this.prisma.supplier.findMany({ where: { businessId, termDays: { not: null } } });
     const out: Record<string, number> = {};
-    for (const s of suppliers) {
-      const { overdue } = await this.supplierAccount(businessId, s.id);
-      if (overdue > 0) out[s.id] = overdue;
+    for (const p of (await this.payables(businessId)).items) {
+      if (p.status === 'OVERDUE') out[p.supplierId] = money((out[p.supplierId] ?? 0) + p.open);
     }
     return out;
+  }
+
+  /**
+   * Every unpaid invoice that has a pay-by date (its own, or the supplier's usual days to pay), soonest first,
+   * with what is overdue and what falls due in the next seven days.
+   */
+  async payables(businessId: string, now = new Date()) {
+    const suppliers = await this.prisma.supplier.findMany({
+      where: { businessId, OR: [{ termDays: { not: null } }, { purchases: { some: { dueDate: { not: null } } } }] },
+      select: { id: true, name: true },
+    });
+    const soon = now.getTime() + 7 * 86400000;
+    const items: { supplierId: string; supplierName: string; invoice: string; date: Date; due: Date; amount: number; open: number; status: 'OVERDUE' | 'DUE_SOON' | 'LATER' }[] = [];
+    for (const s of suppliers) {
+      const { openInvoices } = await this.supplierAccount(businessId, s.id);
+      for (const o of openInvoices) {
+        items.push({ supplierId: s.id, supplierName: s.name, invoice: o.label, date: o.date, due: o.due, amount: o.amount, open: o.open, status: o.due < now ? 'OVERDUE' : o.due.getTime() <= soon ? 'DUE_SOON' : 'LATER' });
+      }
+    }
+    items.sort((a, b) => a.due.getTime() - b.due.getTime());
+    const total = (st: string) => money(items.filter((i) => i.status === st).reduce((n, i) => n + i.open, 0));
+    return { overdue: total('OVERDUE'), dueSoon: total('DUE_SOON'), items };
   }
 
   async pay(user: AuthUser, supplierId: string, dto: SupplierPaymentDto) {

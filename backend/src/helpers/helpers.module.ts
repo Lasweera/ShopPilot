@@ -8,6 +8,7 @@ import type { AuthUser } from '../auth/strategies/jwt.strategy';
 import { audit } from '../common/audit';
 import { money } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
+import { PurchasingService } from '../purchasing/purchasing.service';
 import { localDay } from '../insights/insights';
 
 class ChecklistDto {
@@ -33,7 +34,7 @@ interface Check {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('helpers')
 class HelpersController {
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private purchasing: PurchasingService) {}
 
   @Get('start-of-day')
   async start(@CurrentUser() u: AuthUser, @Query('tzOffset') tz?: string) {
@@ -42,7 +43,8 @@ class HelpersController {
     const offset = Number(tz) || 0;
     const today = localDay(offset);
     const soon = new Date(Date.now() + 7 * 86400000);
-    const [myShift, lastClosed, low, expiring, negative, ready, dueOrders, approvals, parked, transit, custom] = await Promise.all([
+    const [payables, myShift, lastClosed, low, expiring, negative, ready, dueOrders, approvals, parked, transit, custom] = await Promise.all([
+      manager ? this.purchasing.payables(businessId) : Promise.resolve(null),
       this.db.shift.findUnique({ where: { openKey: u.userId }, select: { id: true, openedAt: true } }),
       this.db.shift.findMany({ where: { businessId, closedAt: { not: null }, reviewedAt: null }, orderBy: { closedAt: 'desc' }, take: 20 }),
       this.db.inventory.groupBy({ by: ['itemId'], where: { businessId, branchId: u.branchId }, _sum: { stock: true }, having: { stock: { _sum: { gt: 0, lte: 10 } } } }),
@@ -65,6 +67,7 @@ class HelpersController {
       checks.push(
         { key: 'shifts', label: 'Closed shifts are checked', detail: lastClosed.length ? `${lastClosed.length} not checked yet${unexplained.length ? `, ${unexplained.length} with a difference` : ''}` : 'All checked', state: lastClosed.length ? 'attention' : 'ok', go: 'shift' },
         { key: 'approvals', label: 'No approvals waiting', detail: `${approvals} waiting`, state: approvals ? 'attention' : 'ok', go: 'approvals' },
+        { key: 'payables', label: 'Supplier invoices on time', detail: payables && (payables.overdue || payables.dueSoon) ? `${payables.overdue ? `${payables.overdue.toFixed(2)} overdue` : ''}${payables.overdue && payables.dueSoon ? ', ' : ''}${payables.dueSoon ? `${payables.dueSoon.toFixed(2)} due this week` : ''}` : 'Nothing overdue or due this week', state: payables && (payables.overdue || payables.dueSoon) ? 'attention' : 'ok', go: 'suppliers' },
         { key: 'transfers', label: 'No goods in transit', detail: `${transit} transfer(s) on the way`, state: transit ? 'attention' : 'ok', go: 'inventory' },
         { key: 'parked', label: 'No unfinished sales from earlier days', detail: `${parked} not checked out`, state: parked ? 'attention' : 'ok' },
       );
@@ -95,5 +98,5 @@ class HelpersController {
   }
 }
 
-@Module({ controllers: [HelpersController] })
+@Module({ controllers: [HelpersController], providers: [PurchasingService] })
 export class HelpersModule {}

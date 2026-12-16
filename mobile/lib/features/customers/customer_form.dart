@@ -1,3 +1,4 @@
+import '../../core/offline/sync_service.dart';
 import 'customer_data.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/offline/local_database.dart';
@@ -6,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'dart:io';
 import 'dart:async';
 import '../auth/auth_provider.dart';
+import '../business/business_provider.dart';
 import '../home/destinations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -60,6 +62,10 @@ class _CustomerFormState extends State<_CustomerForm> {
 
   bool get _manager => isManager(context.read<AuthProvider>().role);
 
+  /// Groups and credit terms are Advanced options. A customer that already has
+  /// them keeps them on show, so nothing is hidden that is in use.
+  bool get _extras => (context.read<BusinessProvider>().business?.advancedMode ?? false) || _groupId != null || _limit.text.isNotEmpty || _days.text.isNotEmpty;
+
   Future<void> _save() async {
     final api = context.read<ApiClient>();
     final email = _email.text.trim();
@@ -103,8 +109,16 @@ class _CustomerFormState extends State<_CustomerForm> {
       widget.onSaved(made);
       return;
     }
-    final json = await api.patch('/customers/$id', body: body);
-    widget.onSaved(Customer.fromJson(Map<String, dynamic>.from(json)));
+    // Changed now, or kept on this device and sent when there is a connection.
+    final json = await context.read<SyncService>().patchOrQueue(tr('Edit customer: {0}', [body['name']]), '/customers/$id', Map<String, dynamic>.from(body));
+    if (json != null) {
+      widget.onSaved(Customer.fromJson(Map<String, dynamic>.from(json)));
+      return;
+    }
+    final changed = Customer(id: id, name: body['name'] as String, phone: body['phone'] as String?, email: body['email'] as String?);
+    await changeSavedCustomers(api, id: id, balanceChange: 0, replace: changed);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Saved on this device. It will be sent when you are online.'))));
+    widget.onSaved(changed);
   }
 
   @override
@@ -127,7 +141,7 @@ class _CustomerFormState extends State<_CustomerForm> {
             validator: (v) => (v ?? '').trim().isEmpty || v!.contains('@') ? null : tr('Enter an email address'),
           ),
           TextFormField(controller: _note, maxLength: 500, decoration: InputDecoration(labelText: tr('Note (optional)'), counterText: '')),
-          if (_groups.isNotEmpty)
+          if (_groups.isNotEmpty && _extras)
             DropdownButtonFormField<String?>(
               key: ValueKey(_groups.length),
               isExpanded: true,
@@ -139,7 +153,7 @@ class _CustomerFormState extends State<_CustomerForm> {
               ],
               onChanged: (v) => _groupId = v,
             ),
-          if (_manager) ...[
+          if (_manager && _extras) ...[
             TextFormField(
               controller: _limit,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),

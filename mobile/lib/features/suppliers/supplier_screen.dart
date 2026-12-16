@@ -181,6 +181,22 @@ class _SupplierScreenState extends State<SupplierScreen> {
             ]),
           ]),
         ),
+        if ((s['openInvoices'] as List?)?.isNotEmpty ?? false) ...[
+          const SizedBox(height: AppSpace.xl),
+          Text(tr('Unpaid invoices'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: AppSpace.sm),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (final o in s['openInvoices'] as List)
+                ListTile(
+                  title: Text('${o['label']}'.isEmpty ? tr('Invoice') : '${o['label']}'),
+                  subtitle: Text(DateTime.parse(o['due']).isBefore(DateTime.now()) ? tr('Was due {0}', [shortDate(DateTime.parse(o['due']))]) : tr('Due {0}', [shortDate(DateTime.parse(o['due']))]), style: TextStyle(color: DateTime.parse(o['due']).isBefore(DateTime.now()) ? AppColors.danger : AppColors.muted)),
+                  trailing: Text(toNum(o['open']).toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: tabularFigures)),
+                ),
+            ]),
+          ),
+        ],
         const SizedBox(height: AppSpace.xl),
         Text(tr('History'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: AppSpace.sm),

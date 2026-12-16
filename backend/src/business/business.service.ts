@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateBusinessDto } from './dto';
 import type { AuthUser } from '../auth/strategies/jwt.strategy';
@@ -37,6 +37,8 @@ const BUSINESS_SELECT = { publicReceipts: true, receiptHeader: true, receiptShow
   taxInclusive: true,
   cashRounding: true,
   invoicePrefix: true,
+  invoiceDigits: true,
+  nextInvoiceNumber: true,
 };
 
 @Injectable()
@@ -121,6 +123,13 @@ export class BusinessService {
     if (dto.logoBase64) {
       assertValidImageBase64(dto.logoBase64, 'Business logo');
     }
+    if (dto.nextInvoiceNumber !== undefined) {
+      // Numbers only go up, so a receipt number is never used twice.
+      const current = await this.prisma.business.findUnique({ where: { id: businessId }, select: { nextInvoiceNumber: true } });
+      if (current && dto.nextInvoiceNumber < current.nextInvoiceNumber) {
+        throw new BadRequestException(`The next receipt number cannot go back below ${current.nextInvoiceNumber}`);
+      }
+    }
     const changed = Object.keys(dto).filter((k) => dto[k as keyof UpdateBusinessDto] !== undefined);
     await audit(this.prisma, user, 'SETTINGS', `Changed ${changed.join(', ')}`);
     return this.prisma.business.update({
@@ -153,6 +162,8 @@ export class BusinessService {
         taxInclusive: dto.taxInclusive,
         cashRounding: dto.cashRounding,
         invoicePrefix: dto.invoicePrefix,
+        invoiceDigits: dto.invoiceDigits,
+        nextInvoiceNumber: dto.nextInvoiceNumber,
         publicReceipts: dto.publicReceipts,
         receiptHeader: dto.receiptHeader,
         receiptShowLogo: dto.receiptShowLogo,

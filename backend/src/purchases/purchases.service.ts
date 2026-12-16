@@ -45,6 +45,7 @@ export class PurchasesService {
           tax: dto.tax ?? 0,
           invoiceNumber: dto.invoiceNumber,
           invoiceDate: dto.invoiceDate ? new Date(dto.invoiceDate) : undefined,
+          dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
           note: dto.note,
           purchaseOrderId: order?.id,
           clientRef: dto.clientRef,

@@ -30,6 +30,8 @@ class Business {
   final bool taxInclusive;
   final double cashRounding;
   final String invoicePrefix;
+  final int invoiceDigits;
+  final int nextInvoiceNumber;
   final bool publicReceipts;
   final String? receiptHeader;
   final bool receiptShowLogo;
@@ -64,6 +66,8 @@ class Business {
     this.taxInclusive = true,
     this.cashRounding = 0,
     this.invoicePrefix = '',
+    this.invoiceDigits = 6,
+    this.nextInvoiceNumber = 1,
     this.publicReceipts = false,
     this.receiptHeader,
     this.receiptShowLogo = true,
@@ -99,6 +103,8 @@ class Business {
         taxInclusive: json['taxInclusive'] ?? true,
         cashRounding: toNum(json['cashRounding']),
         invoicePrefix: json['invoicePrefix'] ?? '',
+        invoiceDigits: json['invoiceDigits'] ?? 6,
+        nextInvoiceNumber: json['nextInvoiceNumber'] ?? 1,
         publicReceipts: json['publicReceipts'] ?? false,
         receiptHeader: json['receiptHeader'],
         receiptShowLogo: json['receiptShowLogo'] ?? true,

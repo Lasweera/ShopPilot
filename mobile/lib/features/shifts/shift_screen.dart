@@ -137,7 +137,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                                 ListTile(
                                   onTap: () => _details(p),
                                   title: Text(p.userName),
-                                  subtitle: Text(tr('{0} to {1}\nCounted {2} of {3}', [shortDateTime(p.openedAt), shortDateTime(p.closedAt!), p.countedCash!.toStringAsFixed(2), p.expectedCash!.toStringAsFixed(2)]) + (p.reviewedBy == null ? '' : '\n${tr('Checked by {0}', [p.reviewedBy])}')),
+                                  subtitle: Text(tr('{0} to {1}\nCounted {2} of {3}', [shortDateTime(p.openedAt), shortDateTime(p.closedAt!), p.countedCash!.toStringAsFixed(2), p.expectedCash!.toStringAsFixed(2)]) + (p.reviewedBy == null ? '' : '\n${tr('Checked by {0}', [p.reviewedBy])}${p.reviewOutcome == 'FOLLOW_UP' ? ' · ${tr('Needs follow-up')}' : ''}')),
                                   isThreeLine: true,
                                   trailing: _Difference(p.countedCash! - p.expectedCash!),
                                 ),
@@ -157,7 +157,8 @@ class _ShiftScreenState extends State<ShiftScreen> {
     final api = context.read<ApiClient>();
     final messenger = ScaffoldMessenger.of(context);
     final canCheck = p.reviewedBy == null && isManager(context.read<AuthProvider>().role);
-    final check = await showDialog<bool>(
+    final note = TextEditingController();
+    final check = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(p.userName),
@@ -175,17 +176,26 @@ class _ShiftScreenState extends State<ShiftScreen> {
             ],
             if (p.varianceReason != null) Text(tr('Reason given: {0}', [tr(_reasons[p.varianceReason] ?? p.varianceReason!)]), style: const TextStyle(color: AppColors.warning)),
             if (p.reviewedBy != null) Text(tr('Checked by {0}', [p.reviewedBy]), style: const TextStyle(color: AppColors.muted)),
+            if (p.reviewOutcome == 'FOLLOW_UP') Text(tr('Needs follow-up'), style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600)),
+            if ((p.reviewNote ?? '').isNotEmpty) Text(p.reviewNote!),
+            if (canCheck) ...[
+              const SizedBox(height: AppSpace.md),
+              TextField(controller: note, maxLength: 300, decoration: InputDecoration(labelText: tr('Note (optional)'))),
+            ],
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(tr('Close'))),
-          if (canCheck) ElevatedButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(tr('Mark as checked'))),
+          TextButton(onPressed: () => Navigator.of(dialog).pop(), child: Text(tr('Close'))),
+          if (canCheck) OutlinedButton(onPressed: () => Navigator.of(dialog).pop('FOLLOW_UP'), child: Text(tr('Needs follow-up'))),
+          if (canCheck) ElevatedButton(onPressed: () => Navigator.of(dialog).pop('OK'), child: Text(tr('Mark as checked'))),
         ],
       ),
     );
-    if (check != true) return;
+    final text = note.text.trim();
+    note.dispose();
+    if (check == null) return;
     try {
-      await api.post('/shifts/${p.id}/review');
+      await api.post('/shifts/${p.id}/review', body: {'outcome': check, if (text.isNotEmpty) 'note': text});
       if (mounted) await _load();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : tr('Could not reach the server.'))));

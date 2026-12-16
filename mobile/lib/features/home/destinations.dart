@@ -35,10 +35,10 @@ final openSalesScreen = ValueNotifier<int>(0);
 /// Every place in the app, in sidebar order, under one name everywhere.
 enum Destination {
   dashboard('Dashboard', 'Home', LucideIcons.layoutDashboard),
-  pos('Point of Sale', 'POS', LucideIcons.store),
+  pos('Point of Sale', 'Sell', LucideIcons.store),
   history('Transactions', 'History', LucideIcons.receipt),
   products('Products', 'Products', LucideIcons.package),
-  inventory('Inventory', 'Inventory', LucideIcons.boxes),
+  inventory('Inventory', 'Stock', LucideIcons.boxes),
   purchases('Purchases', 'Purchases', LucideIcons.clipboardList),
   suppliers('Suppliers', 'Suppliers', LucideIcons.truck),
   customers('Customers', 'Customers', LucideIcons.contact),

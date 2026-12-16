@@ -42,8 +42,12 @@ require('./harness')('s11', async (t, assert) => {
   await fails(403, 'POST', `/shifts/${mine.id}/review`);
 
   t.token = t.owner;
-  const reviewed = await ok('POST', `/shifts/${mine.id}/review`);
-  assert.strictEqual(reviewed.find((s) => s.id === mine.id).reviewedBy, 'Owner');
+  await fails(400, 'POST', `/shifts/${mine.id}/review`, { outcome: 'MAYBE' });
+  const reviewed = await ok('POST', `/shifts/${mine.id}/review`, { outcome: 'FOLLOW_UP', note: 'Ask about the card slip' });
+  const row = reviewed.find((s) => s.id === mine.id);
+  assert.strictEqual(row.reviewedBy, 'Owner');
+  assert.strictEqual(row.reviewOutcome, 'FOLLOW_UP');
+  assert.strictEqual(row.reviewNote, 'Ask about the card slip');
 
   // Selling on account then returning still comes off the account first.
   const b = await sell(2, [{ method: 'CREDIT', amount: 150 }, { method: 'CASH', amount: 50 }], cust.id);

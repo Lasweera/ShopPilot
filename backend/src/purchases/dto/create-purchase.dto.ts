@@ -52,6 +52,11 @@ export class CreatePurchaseDto {
   @IsDateString()
   invoiceDate?: string;
 
+  /** Pay-by date of this invoice, when it differs from the supplier's usual terms. */
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string;
+
   @IsOptional()
   @IsNumber()
   @Min(0)

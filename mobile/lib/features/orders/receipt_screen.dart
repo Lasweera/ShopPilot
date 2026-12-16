@@ -24,7 +24,10 @@ class ReceiptScreen extends StatelessWidget {
   final Sale sale;
   /// True straight after checkout, when the next thing is another sale.
   final bool justSold;
-  const ReceiptScreen({super.key, required this.sale, this.justSold = false});
+
+  /// A gift receipt shows what was bought and when, but no prices or payments.
+  final bool gift;
+  const ReceiptScreen({super.key, required this.sale, this.justSold = false, this.gift = false});
 
   /// Offline sales get their number from the server when they sync.
   String? get _number => sale.isPending ? null : sale.invoiceNumber ?? sale.id.split('-').first.toUpperCase();
@@ -40,14 +43,16 @@ class ReceiptScreen extends StatelessWidget {
       if (_number != null) 'Receipt $_number',
       _formatDateTime(sale.createdAt),
       if (sale.cashierName != null && (business?.receiptShowCashier ?? true)) 'Served by ${sale.cashierName}',
-      if (sale.customerName != null) 'Customer ${sale.customerName}',
+      if (sale.customerName != null && !gift) 'Customer ${sale.customerName}',
       if (business?.receiptHeader?.isNotEmpty ?? false) business!.receiptHeader!,
       '',
+      if (gift) 'GIFT RECEIPT',
       for (final l in sale.items) ...[
-        '${fmtQty(l.quantity)} x ${l.name}  ${l.total.toStringAsFixed(2)}',
+        gift ? '${fmtQty(l.quantity)} x ${l.name}' : '${fmtQty(l.quantity)} x ${l.name}  ${l.total.toStringAsFixed(2)}',
         if (l.serials.isNotEmpty) '    S/N ${l.serials.join(', ')}',
-        if (l.discount > 0) '    includes ${l.discount.toStringAsFixed(2)} off',
+        if (l.discount > 0 && !gift) '    includes ${l.discount.toStringAsFixed(2)} off',
       ],
+      if (!gift) ...[
       '',
       'Subtotal  ${sale.subtotal.toStringAsFixed(2)}',
       if (sale.discount > 0) 'Discount  -${sale.discount.toStringAsFixed(2)}',
@@ -56,6 +61,7 @@ class ReceiptScreen extends StatelessWidget {
       'Total  ${business?.currencySymbol ?? ''} ${sale.total.toStringAsFixed(2)}',
       for (final p in sale.payments) '${paymentMethodLabels[p.method] ?? p.method}  ${p.amount.toStringAsFixed(2)}',
       'Change  ${sale.balance.toStringAsFixed(2)}',
+      ],
       if (business?.receiptFooter?.isNotEmpty ?? false) ...['', business!.receiptFooter!],
     ];
     return out.join('\n');
@@ -132,7 +138,7 @@ class ReceiptScreen extends StatelessWidget {
     const small = TextStyle(color: AppColors.muted, fontSize: 12);
 
     // A sale that hasn't synced can't be returned: the server doesn't have it.
-    final canReturn = !justSold && sale.orderId != null;
+    final canReturn = !justSold && !gift && sale.orderId != null;
 
     Future<void> copy() async {
       await Clipboard.setData(ClipboardData(text: _asText(business)));
@@ -143,11 +149,13 @@ class ReceiptScreen extends StatelessWidget {
     final statusColor = sale.isPending ? AppColors.warning : AppColors.success;
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Receipt')), actions: [
+      appBar: AppBar(title: Text(gift ? tr('Gift receipt') : tr('Receipt')), actions: [
+        if (!gift)
+          IconButton(tooltip: tr('Gift receipt'), icon: const Icon(LucideIcons.gift, size: 20), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(sale: sale, gift: true)))),
         IconButton(tooltip: tr('Print'), icon: const Icon(LucideIcons.printer, size: 20), onPressed: () => _print(context, business)),
-        if (!sale.isPending && sale.orderId != null && (business?.publicReceipts ?? false))
+        if (!gift && !sale.isPending && sale.orderId != null && (business?.publicReceipts ?? false))
           IconButton(tooltip: tr('Copy receipt link'), icon: const Icon(LucideIcons.link, size: 20), onPressed: () => _copyLink(context)),
-        if (!sale.isPending && sale.orderId != null)
+        if (!gift && !sale.isPending && sale.orderId != null)
           IconButton(tooltip: tr('Email receipt'), icon: const Icon(LucideIcons.mail, size: 20), onPressed: () => _emailReceipt(context)),
       ]),
       bottomNavigationBar: SafeArea(
@@ -194,7 +202,7 @@ class ReceiptScreen extends StatelessWidget {
                   if (business?.phone?.isNotEmpty ?? false) Text(business!.phone!, textAlign: TextAlign.center, style: small),
                   if (_number != null) Text(tr('Receipt {0}', [_number]), textAlign: TextAlign.center, style: small),
                   if (sale.cashierName != null && (business?.receiptShowCashier ?? true)) Text(tr('Served by {0}', [sale.cashierName]), textAlign: TextAlign.center, style: small),
-                  if (sale.customerName != null) Text(tr('Customer {0}', [sale.customerName]), textAlign: TextAlign.center, style: small),
+                  if (sale.customerName != null && !gift) Text(tr('Customer {0}', [sale.customerName]), textAlign: TextAlign.center, style: small),
                   Center(child: Text('${sale.orderType.replaceAll('_', ' ')}${sale.tableLabel != null ? ' · Table ${sale.tableLabel}' : ''}', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
                   Center(child: Text(_formatDateTime(sale.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 12))),
                   if (business?.receiptHeader?.isNotEmpty ?? false) Text(business!.receiptHeader!, textAlign: TextAlign.center, style: small),
@@ -212,14 +220,15 @@ class ReceiptScreen extends StatelessWidget {
                             flex: 3,
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(line.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              if (line.discount > 0) Text(tr('includes {0} off', [line.discount.toStringAsFixed(2)]), style: small),
+                              if (line.discount > 0 && !gift) Text(tr('includes {0} off', [line.discount.toStringAsFixed(2)]), style: small),
                               if (line.serials.isNotEmpty) Text('S/N ${line.serials.join(', ')}', style: small),
                             ]),
                           ),
                           Expanded(child: Text('x${fmtQty(line.quantity)}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
-                          Expanded(flex: 2, child: Text(line.total.toStringAsFixed(2), textAlign: TextAlign.right)),
+                          if (!gift) Expanded(flex: 2, child: Text(line.total.toStringAsFixed(2), textAlign: TextAlign.right)),
                         ]),
                       )),
+                  if (!gift) ...[
                   const SizedBox(height: 12),
                   const _DashedDivider(),
                   const SizedBox(height: 12),
@@ -231,6 +240,7 @@ class ReceiptScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   ...sale.payments.map((p) => _SummaryRow(tr(paymentMethodLabels[p.method] ?? p.method), p.amount)),
                   _SummaryRow(tr('Change'), sale.balance),
+                  ],
                   if (business?.receiptFooter?.isNotEmpty ?? false) ...[
                     const SizedBox(height: 12),
                     Text(business!.receiptFooter!, textAlign: TextAlign.center, style: small),

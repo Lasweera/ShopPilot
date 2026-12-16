@@ -157,7 +157,7 @@ void main() {
   testWidgets('sales screen on a phone, with cart sheet and dialogs', (tester) async {
     await show(tester, const Size(390, 800), const HomeShell());
     await shot('home');
-    await tester.tap(find.text('POS'));
+    await tester.tap(find.text('Sell'));
     await tester.pumpAndSettle();
     await shot('phone');
     await tester.tap(find.byTooltip('Cart'));
@@ -222,7 +222,7 @@ void main() {
 
   testWidgets('phone tabs and the screens under More', (tester) async {
     await show(tester, const Size(390, 800), const HomeShell());
-    for (final (tab, name) in [('Products', 'items'), ('Inventory', 'inventory'), ('More', 'more')]) {
+    for (final (tab, name) in [('Products', 'items'), ('Stock', 'inventory'), ('More', 'more')]) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       await shot(name);
@@ -272,13 +272,13 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await show(tester, const Size(320, 640), const HomeShell());
-    await tester.tap(find.text('POS'));
+    await tester.tap(find.text('Sell'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Cart'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    for (final tab in ['Home', 'Products', 'Inventory', 'More']) {
+    for (final tab in ['Home', 'Products', 'Stock', 'More']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
     }

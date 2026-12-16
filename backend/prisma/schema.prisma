@@ -114,6 +114,7 @@ model Business {
   cashRounding      Decimal @default(0) @db.Decimal(6, 2) // round totals to this step; 0 = no rounding
   invoicePrefix     String  @default("")
   nextInvoiceNumber Int     @default(1)
+  invoiceDigits     Int     @default(6)
 
   users            User[]
   items            Item[]
@@ -283,6 +284,8 @@ model Purchase {
   // The supplier's own invoice.
   invoiceNumber   String?
   invoiceDate     DateTime?
+  // When this invoice is to be paid. Left empty, the supplier's payment terms decide.
+  dueDate         DateTime?
   note            String?
   purchaseOrderId String?
   purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
@@ -527,6 +530,9 @@ model Shift {
   // The manager who checked the closed shift.
   reviewedBy     String?
   reviewedAt     DateTime?
+  // The manager's verdict: OK, or FOLLOW_UP when something needs looking into, with a short note.
+  reviewOutcome  String?
+  reviewNote     String?
   // Why the drawer was over or short, picked from a short list when it is closed.
   varianceReason String?
   // Ids from the till that opened or closed it, so sending the same thing twice does nothing the second time.

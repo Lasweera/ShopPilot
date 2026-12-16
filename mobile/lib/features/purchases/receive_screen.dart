@@ -86,6 +86,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   final _tax = TextEditingController();
   final _paid = TextEditingController();
   String _paidBy = 'CASH';
+  DateTime? _dueDate;
   String? _supplierId;
   final List<_Line> _lines = [];
   bool _saving = false;
@@ -189,6 +190,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
         if (widget.order != null) 'purchaseOrderId': widget.order!.id,
         'clientRef': _clientRef,
         if (_invoice.text.trim().isNotEmpty) 'invoiceNumber': _invoice.text.trim(),
+        if (_dueDate != null) 'dueDate': _dueDate!.toIso8601String(),
         if (_tax.text.trim().isNotEmpty) 'tax': MoneyField.read(_tax),
         if (MoneyField.read(_paid) > 0) ...{'paid': MoneyField.read(_paid), 'paidBy': _paidBy},
         'items': [
@@ -330,6 +332,15 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                     pair(
                       TextFormField(controller: _invoice, decoration: InputDecoration(labelText: tr('Invoice number'))),
                       TextFormField(controller: _tax, keyboardType: decimal, decoration: InputDecoration(labelText: tr('Tax')), onChanged: (_) => setState(() {})),
+                    ),
+                    gap,
+                    OutlinedButton.icon(
+                      icon: const Icon(LucideIcons.calendarClock, size: 18),
+                      label: Text(_dueDate == null ? tr('Pay by (optional)') : tr('Pay by {0}', [shortDate(_dueDate!)])),
+                      onPressed: () async {
+                        final picked = await showDatePicker(context: context, initialDate: _dueDate ?? DateTime.now().add(const Duration(days: 30)), firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime.now().add(const Duration(days: 1095)));
+                        if (picked != null) setState(() => _dueDate = picked);
+                      },
                     ),
                     gap,
                     TextFormField(controller: _paid, keyboardType: decimal, decoration: InputDecoration(labelText: tr('Paid now'), helperText: tr('The rest is owed to the supplier')), validator: (v) => (double.tryParse(v ?? '') ?? 0) > _total + 0.001 ? tr('More than the invoice') : null),

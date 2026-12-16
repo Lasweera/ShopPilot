@@ -6,8 +6,8 @@ Written 2026-12-16. Paths are from the repository root: `backend/` (server), `mo
 
 | Area | State |
 |---|---|
-| Server tests | **Done.** 14 end-to-end suites (sign-in security, cross-business attack test, licensing, offline, bundles, shifts, and more), each on its own throwaway database. Run: `npm run test:e2e` in `pos-backend` (set `TEST_DATABASE_URL` to a Postgres user that can create databases). |
-| App tests | **Done.** 111 tests in `mobile/test`. Run: `flutter test --update-goldens`. |
+| Server tests | **Done.** 22 end-to-end suites (sign-in security, cross-business attack test, licensing, offline, bundles, shifts, and more), each on its own throwaway database. Run: `npm run test:e2e` in `backend` (set `TEST_DATABASE_URL` to a Postgres user that can create databases). |
+| App tests | **Done.** 135 tests in `mobile/test`. Run: `flutter test --update-goldens`. |
 | CI | **Done (files only).** `.github/workflows/ci.yml` runs the tests, `npm audit`, and a secret scan on every push. They run only once the code is in GitHub. |
 | Production safety check | **Done.** With `NODE_ENV=production` the server refuses to start without a real `JWT_SECRET`, a different `ADMIN_JWT_SECRET`, `LICENSE_PRIVATE_KEY`, and (when licences are enforced) the bank details. It warns about missing email and licence enforcement. |
 | Server address and licence key | **Done.** No source editing: they are build settings (section 3). The build script refuses development values. |
@@ -21,7 +21,7 @@ Written 2026-12-16. Paths are from the repository root: `backend/` (server), `mo
    Make a secret: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
 3. **Licence signing key**: `node scripts/admin.js make-keys`. Keep it somewhere safe and backed up. If it is lost, every issued licence key becomes unverifiable. The development key in your local `.env` must never be used in production.
 4. **Database**: `npx prisma migrate deploy` (also in `npm run start:render`). Back the database up on a schedule and test a restore.
-5. **First admin and plans**: `node scripts/admin.js create-admin ...` and `create-plan ...` (see `docs/LICENSING.md`). The panel is at `/admin-panel/`; put it behind the same HTTPS, and consider restricting it by IP at the host.
+5. **First admin and plans**: `node scripts/admin.js create-admin ...` and `create-plan ...` (see `docs/LICENSING.md`). Build the panel first (`npm ci && npm run build` in `web/admin-panel`) and deploy its `dist/` folder next to the server. The panel is at `/admin-panel/`; put it behind the same HTTPS, and consider restricting it by IP at the host.
 6. **Email**: needed for address checks, password resets and payment emails. Without it new owners cannot verify their address (sensitive actions are then not blocked, by design, but resets do not work).
 
 ## 3. Building the apps (You run it; the scripts guard it)
@@ -81,4 +81,7 @@ CI fails on high or critical findings, so it will flag these four until `bcrypt`
 
 ## 6. Known gaps (not blockers, from V4_GAP_CHECK.md)
 
-Owner two-step sign-in, offline customer payments and new customers, device clock-drift detection, refund records and support requests in the admin panel, Shelf Gap Finder, XLSX export.
+Status last tidied 2026-12-16. Everything in the V4 launch scope is built; what is left is the owner items in section 5, plus the points below.
+
+
+Supplier accounts, supplier payments, branch transfers, staff and settings changes need a connection by design. The Figma file has not yet been updated for the Sync status screen (see DEVELOPMENT_STATUS.md, Stage 32).

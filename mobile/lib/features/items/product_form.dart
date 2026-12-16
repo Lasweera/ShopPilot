@@ -1,3 +1,4 @@
+import '../../core/offline/sync_service.dart';
 import '../widgets/item_picker.dart';
 import '../widgets/form_sheet.dart';
 import '../home/destinations.dart';
@@ -149,7 +150,14 @@ class _ProductFormState extends State<ProductForm> {
       if (_item == null) {
         await pos.createItem(name: _name.text.trim(), category: _text(_category), basePrice: _number(_price)!, sku: _text(_sku), barcode: _text(_barcode), more: more);
       } else {
-        await pos.updateItem(_item!, name: _name.text.trim(), category: _text(_category), basePrice: _number(_price)!, sku: _text(_sku), barcode: _text(_barcode), more: more);
+        final sent = await pos.updateItem(_item!, name: _name.text.trim(), category: _text(_category), basePrice: _number(_price)!, sku: _text(_sku), barcode: _text(_barcode), more: more);
+        if (!sent && mounted) {
+          await context.read<SyncService>().refreshCounts();
+          if (!mounted) return;
+          _say(tr('Saved on this device. It will be sent when you are online.'));
+          Navigator.of(context).pop();
+          return;
+        }
       }
       if (!mounted) return;
       _say(_item == null ? tr('Product added') : tr('Product saved'));
@@ -330,6 +338,38 @@ class _ProductFormState extends State<ProductForm> {
           ),
         );
 
+    final brandF = TextFormField(controller: _brand, decoration: InputDecoration(labelText: tr('Brand (optional)')));
+    final descF = TextFormField(controller: _description, maxLines: 2, maxLength: 1000, decoration: InputDecoration(labelText: tr('Description (optional)'), counterText: ''));
+    final skuF = TextFormField(controller: _sku, maxLength: 64, decoration: InputDecoration(labelText: tr('SKU (optional)'), counterText: ''));
+    final extraF = TextFormField(controller: _extra, decoration: InputDecoration(labelText: tr('Other barcodes (optional)'), helperText: tr('Separate with commas')));
+    final packNameF = TextFormField(controller: _packName, maxLength: 12, decoration: InputDecoration(labelText: tr('Bought in, e.g. box (optional)'), counterText: ''));
+    final packSizeF = TextFormField(controller: _packSize, keyboardType: decimal, decoration: InputDecoration(labelText: tr('How many in one of those')), validator: (v) => (v ?? '').trim().isEmpty || (double.tryParse(v!.trim()) ?? 0) > 0 ? null : tr('More than zero'));
+    final serialF = SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Track serial numbers')), subtitle: Text(tr('For electronics and appliances')), value: _serial, onChanged: (v) => setState(() => _serial = v));
+    final warrantyF = TextFormField(controller: _warranty, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Warranty in months (optional)')), validator: (v) => (v ?? '').trim().isEmpty || (int.tryParse(v!.trim()) ?? -1) >= 0 ? null : tr('A whole number'));
+    // Simple mode keeps these optional fields behind one expander. They stay
+    // built, so saved values are kept and validated, and it opens when the
+    // product already has any of them.
+    final hasExtras = _brand.text.isNotEmpty || _description.text.isNotEmpty || _sku.text.isNotEmpty || _extra.text.isNotEmpty || _packName.text.isNotEmpty || _packSize.text.isNotEmpty || _serial || _warranty.text.isNotEmpty;
+    final moreOptions = Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: AppCard(
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            maintainState: true,
+            initiallyExpanded: hasExtras,
+            title: Text(tr('More options'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            subtitle: Text(tr('Brand, description, SKU, other barcodes, how it is bought, serial numbers and warranty'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            children: [
+              brandF, gap, descF, gap, skuF, gap, extraF, gap, packNameF, packSizeF, serialF, warrantyF,
+            ],
+          ),
+        ),
+      ),
+    );
+
     final title = _item != null ? tr('Edit product') : widget.parent != null ? tr('Add variant') : tr('Add product');
 
     return Scaffold(
@@ -373,10 +413,7 @@ class _ProductFormState extends State<ProductForm> {
                       padding: const EdgeInsets.only(top: AppSpace.sm),
                       child: FilterChips<String>(options: {for (final c in categories.take(8)) c: c}, selected: _category.text, onSelected: (v) => setState(() => _category.text = v)),
                     ),
-                  gap,
-                  TextFormField(controller: _brand, decoration: InputDecoration(labelText: tr('Brand (optional)'))),
-                  gap,
-                  TextFormField(controller: _description, maxLines: 2, maxLength: 1000, decoration: InputDecoration(labelText: tr('Description (optional)'), counterText: '')),
+                  if (advanced) ...[gap, brandF, gap, descF],
                   gap,
                   DropdownButtonFormField<String>(
                     initialValue: _unit,
@@ -409,8 +446,7 @@ class _ProductFormState extends State<ProductForm> {
                   ],
                 ]),
                 section(tr('Codes'), [
-                  TextFormField(controller: _sku, maxLength: 64, decoration: InputDecoration(labelText: tr('SKU (optional)'), counterText: '')),
-                  gap,
+                  if (advanced) ...[skuF, gap],
                   TextFormField(
                     controller: _barcode,
                     maxLength: 64,
@@ -429,8 +465,7 @@ class _ProductFormState extends State<ProductForm> {
                           : null,
                     ),
                   ),
-                  gap,
-                  TextFormField(controller: _extra, decoration: InputDecoration(labelText: tr('Other barcodes (optional)'), helperText: tr('Separate with commas'))),
+                  if (advanced) ...[gap, extraF],
                 ]),
                 if (widget.parent == null && _item?.parentId == null && (advanced || _bundle))
                   section(tr('Bundle'), [
@@ -449,12 +484,11 @@ class _ProductFormState extends State<ProductForm> {
                     TextFormField(controller: _unitName, maxLength: 12, decoration: InputDecoration(labelText: tr('Unit name, e.g. yard'), counterText: ''), onChanged: (_) => setState(() {}), validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null),
                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Can be sold in parts')), subtitle: Text(tr('Such as 1.5')), value: _fractional, onChanged: (v) => setState(() => _fractional = v)),
                   ],
-                  TextFormField(controller: _packName, maxLength: 12, decoration: InputDecoration(labelText: tr('Bought in, e.g. box (optional)'), counterText: '')),
-                  TextFormField(controller: _packSize, keyboardType: decimal, decoration: InputDecoration(labelText: tr('How many in one of those')), validator: (v) => (v ?? '').trim().isEmpty || (double.tryParse(v!.trim()) ?? 0) > 0 ? null : tr('More than zero')),
+                  if (advanced) ...[packNameF, packSizeF],
                   TextFormField(controller: _minStock, keyboardType: decimal, decoration: InputDecoration(labelText: tr('Warn when stock is at or below')), validator: (v) => (double.tryParse(v ?? '') ?? -1) < 0 ? tr('Enter 0 or more') : null),
-                  SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Track serial numbers')), subtitle: Text(tr('For electronics and appliances')), value: _serial, onChanged: (v) => setState(() => _serial = v)),
-                  TextFormField(controller: _warranty, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Warranty in months (optional)')), validator: (v) => (v ?? '').trim().isEmpty || (int.tryParse(v!.trim()) ?? -1) >= 0 ? null : tr('A whole number')),
+                  if (advanced) ...[serialF, warrantyF],
                 ]),
+                if (!advanced && !_bundle) moreOptions,
               ]),
             ),
           ),

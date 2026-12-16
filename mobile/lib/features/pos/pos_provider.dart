@@ -1,6 +1,8 @@
 import '../../core/offline/device_share.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/api/api_client.dart';
@@ -290,22 +292,60 @@ class PosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Editing needs a connection. A missing category, SKU or barcode clears it.
-  Future<void> updateItem(Item item, {required String name, String? category, required double basePrice, String? sku, String? barcode, Map<String, dynamic> more = const {}}) async {
-    if (!_connectivity.isOnline || LocalDatabase.isLocalId(item.id)) {
-      throw ApiException(0, tr('Connect to the internet and let this item sync before editing it.'));
-    }
-    final result = Map<String, dynamic>.from(await _api.patch('/items/${item.id}', body: {
+  /// A missing category, SKU or barcode clears it. With no connection the change is kept on this device and sent
+  /// later (the item list shows it at once). True when the server has it; false when it is waiting to be sent.
+  Future<bool> updateItem(Item item, {required String name, String? category, required double basePrice, String? sku, String? barcode, Map<String, dynamic> more = const {}}) async {
+    final body = <String, dynamic>{
       ...more,
       'name': name,
       'category': category ?? '',
       'basePrice': basePrice,
       'sku': sku ?? '',
       'barcode': barcode ?? '',
-    }));
-    final updated = Item.fromJson(result);
-    items = [for (final i in items) i.id == updated.id ? updated : i];
-    await LocalDatabase.addCachedItem(result);
+    };
+    if (LocalDatabase.isLocalId(item.id)) {
+      // Not sent yet, so the waiting copy is simply changed.
+      final waiting = await LocalDatabase.readOutboxPayload(item.id);
+      if (waiting == null) throw ApiException(0, tr('Let this item sync before editing it.'));
+      final merged = {...waiting, ...body};
+      for (final k in ['category', 'sku', 'barcode']) {
+        if ('${merged[k]}'.isEmpty) merged.remove(k);
+      }
+      await LocalDatabase.amendOutbox(item.id, merged);
+      await _showEdited(item.id, merged);
+      return false;
+    }
+    if (_connectivity.isOnline) {
+      try {
+        final result = Map<String, dynamic>.from(await _api.patch('/items/${item.id}', body: body));
+        final updated = Item.fromJson(result);
+        items = [for (final i in items) i.id == updated.id ? updated : i];
+        await LocalDatabase.addCachedItem(result);
+        await _refreshCart();
+        notifyListeners();
+        return true;
+      } catch (e) {
+        final offlineError = e is SocketException || e is TimeoutException || e is http.ClientException || (e is ApiException && e.isRetryable && e.statusCode != 500);
+        if (!offlineError) rethrow;
+      }
+    }
+    await LocalDatabase.enqueue(id: const Uuid().v4(), type: 'API_CALL', payload: {'summary': tr('Edit product: {0}', [name]), 'path': '/items/${item.id}', 'body': body, 'method': 'PATCH'});
+    await _showEdited(item.id, body);
+    return false;
+  }
+
+  /// Shows an edit that has not reached the server yet, in the list and in the copy kept on this device.
+  Future<void> _showEdited(String id, Map<String, dynamic> change) async {
+    final rows = await LocalDatabase.readCachedItems();
+    final row = rows.where((r) => r['id'] == id).firstOrNull;
+    if (row == null) return;
+    // Units, bundle parts and the picture are shown once the change has been sent.
+    final shown = {...row, ...change}..removeWhere((k, _) => const ['units', 'components', 'imageBase64'].contains(k) && !row.containsKey(k));
+    for (final k in ['category', 'sku', 'barcode']) {
+      if ('${shown[k]}'.isEmpty) shown[k] = null;
+    }
+    await LocalDatabase.addCachedItem(shown);
+    items = [for (final i in items) i.id == id ? Item.fromJson(shown) : i];
     await _refreshCart();
     notifyListeners();
   }

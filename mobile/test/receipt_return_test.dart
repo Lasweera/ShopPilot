@@ -33,4 +33,22 @@ void main() {
     expect(find.text('Return'), findsOneWidget);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/receipt_return.png'));
   });
+
+  testWidgets('a gift receipt shows items but no prices or payments', (tester) async {
+    final api = ApiClient();
+    final auth = AuthProvider(api, ConnectivityProvider())..currentUser = {'role': 'OWNER'};
+    final sale = Sale(id: 'abc-1', orderId: 'o', subtotal: 10, discount: 0, total: 10, paidAmount: 10, balance: 0, createdAt: DateTime(2026, 12, 13), orderType: 'DINE_IN', items: [], payments: []);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<BusinessProvider>(create: (_) => Biz(api)),
+      ],
+      child: MaterialApp(theme: AppTheme.light, debugShowCheckedModeBanner: false, home: ReceiptScreen(sale: sale, gift: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Gift receipt'), findsOneWidget);
+    expect(find.text('Subtotal'), findsNothing);
+    expect(find.text('Total'), findsNothing);
+    expect(find.text('Return'), findsNothing);
+  });
 }

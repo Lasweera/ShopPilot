@@ -44,6 +44,11 @@ export class PurchasingController {
     return this.purchasing.supplierOverdue(user.businessId);
   }
 
+  @Get('payables')
+  payables(@CurrentUser() user: AuthUser) {
+    return this.purchasing.payables(user.businessId);
+  }
+
   @Get('balances')
   balances(@CurrentUser() user: AuthUser) {
     return this.purchasing.supplierBalances(user.businessId);

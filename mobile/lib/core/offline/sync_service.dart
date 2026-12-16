@@ -88,6 +88,20 @@ class SyncService extends ChangeNotifier {
     }
   }
 
+  /// Changes a saved record now. With no connection the change is kept on this device and sent later, in
+  /// order. Returns what the server answered, or null when it was kept. A change sets values rather than
+  /// adding to them, so sending it twice does no harm; the last change sent is the one that stands.
+  Future<dynamic> patchOrQueue(String summary, String path, Map<String, dynamic> body) async {
+    try {
+      return await api.patch(path, body: body) ?? <String, dynamic>{};
+    } catch (e) {
+      if (!_shouldRetryLater(e)) rethrow;
+      await LocalDatabase.enqueue(id: const Uuid().v4(), type: 'API_CALL', payload: {'summary': summary, 'path': path, 'body': body, 'method': 'PATCH'});
+      await refreshCounts();
+      return null;
+    }
+  }
+
   Future<void> retry(String outboxId) async {
     await LocalDatabase.retryOutbox(outboxId);
     await refreshCounts();
@@ -140,7 +154,12 @@ class SyncService extends ChangeNotifier {
           if (real == null) throw Exception(tr('Uses a new customer that has not synced. Sync that first, then retry.'));
           path = path.replaceRange(m.start, m.end, real);
         }
-        await api.post(path, body: Map<String, dynamic>.from(payload['body']));
+        final sendBody = Map<String, dynamic>.from(payload['body']);
+        if (payload['method'] == 'PATCH') {
+          await api.patch(path, body: sendBody);
+        } else {
+          await api.post(path, body: sendBody);
+        }
         break;
       default:
         throw Exception(tr('Unknown outbox type: {0}', [type]));

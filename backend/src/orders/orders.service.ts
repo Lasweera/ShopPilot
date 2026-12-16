@@ -238,7 +238,7 @@ export class OrdersService {
           tax: bill.tax,
           taxInclusive: business.taxInclusive,
           rounding: bill.rounding,
-          invoiceNumber: business.invoicePrefix + String(nextInvoiceNumber - 1).padStart(6, '0'),
+          invoiceNumber: business.invoicePrefix + String(nextInvoiceNumber - 1).padStart(business.invoiceDigits, '0'),
           paidAmount,
           balance,
           pointsEarned,

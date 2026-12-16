@@ -187,7 +187,7 @@ void main() {
       Future<void> shot(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/${code}_$name.png'));
       await show(tester, const Size(360, 740), const HomeShell());
       await shot('home');
-      await tester.tap(find.text(tr('Point of Sale') == 'Point of Sale' ? 'POS' : tr('POS')).last);
+      await tester.tap(find.text(tr('Point of Sale') == 'Point of Sale' ? 'Sell' : tr('Sell')).last);
       await tester.pumpAndSettle();
       await shot('pos');
       await tester.tap(find.byTooltip(tr('Cart')));
@@ -200,7 +200,7 @@ void main() {
       await show(tester, const Size(1280, 720), const PosScreen());
       await shot('desktop');
       await show(tester, const Size(360, 740), const HomeShell());
-      for (final tab in ['Inventory', 'Products', 'More']) {
+      for (final tab in ['Stock', 'Products', 'More']) {
         await tester.tap(find.text(tr(tab)).last);
         await tester.pumpAndSettle();
         await shot(tab);

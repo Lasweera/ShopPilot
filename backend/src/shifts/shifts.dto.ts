@@ -64,3 +64,14 @@ export class CashMovementDto {
   @MaxLength(64)
   clientRef: string;
 }
+
+export class ReviewShiftDto {
+  @IsOptional()
+  @IsIn(['OK', 'FOLLOW_UP'])
+  outcome?: 'OK' | 'FOLLOW_UP';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+}

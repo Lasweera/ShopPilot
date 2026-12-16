@@ -124,6 +124,18 @@ export class UpdateBusinessDto {
   invoicePrefix?: string;
 
   @IsOptional()
+  @IsInt()
+  @Min(3)
+  @Max(9)
+  invoiceDigits?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(999999999)
+  nextInvoiceNumber?: number;
+
+  @IsOptional()
   @IsBoolean()
   publicReceipts?: boolean;
 

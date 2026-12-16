@@ -100,7 +100,7 @@ class _StartOfDayPageState extends State<StartOfDayPage> {
   }
 
   void _go(String? where) {
-    final place = {'shift': Destination.shift, 'approvals': Destination.approvals, 'inventory': Destination.inventory, 'specialOrders': Destination.specialOrders}[where];
+    final place = {'shift': Destination.shift, 'approvals': Destination.approvals, 'inventory': Destination.inventory, 'specialOrders': Destination.specialOrders, 'suppliers': Destination.suppliers}[where];
     if (place == null) return;
     goTo.value = place;
   }

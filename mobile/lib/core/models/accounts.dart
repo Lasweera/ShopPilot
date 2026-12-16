@@ -117,15 +117,19 @@ class PastShift {
   final double? countedCash;
   final String id;
   final String? reviewedBy;
+  final String? reviewOutcome;
+  final String? reviewNote;
   final String? varianceReason;
   final Map<String, ({double expected, double? counted})> tenders;
 
-  PastShift({required this.userName, required this.openedAt, this.closedAt, this.expectedCash, this.countedCash, this.id = '', this.reviewedBy, this.varianceReason, this.tenders = const {}});
+  PastShift({required this.userName, required this.openedAt, this.closedAt, this.expectedCash, this.countedCash, this.id = '', this.reviewedBy, this.reviewOutcome, this.reviewNote, this.varianceReason, this.tenders = const {}});
 
   factory PastShift.fromJson(Map<String, dynamic> j) => PastShift(
         userName: j['userName'] ?? '',
         id: j['id'] ?? '',
         reviewedBy: j['reviewedBy'],
+        reviewOutcome: j['reviewOutcome'],
+        reviewNote: j['reviewNote'],
         varianceReason: j['varianceReason'],
         tenders: {for (final e in (j['tenders'] as Map? ?? {}).entries) e.key as String: (expected: _money(e.value['expected']), counted: e.value['counted'] == null ? null : _money(e.value['counted']))},
         openedAt: _date(j['openedAt']),

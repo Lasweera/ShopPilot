@@ -1,6 +1,6 @@
 # ShopPilot V4 against the app
 
-Checked on 2026-12-15 by reading the code and the V4 document. Nothing was run for this check.
+First checked on 2026-12-15 by reading the code and the V4 document; rows brought up to date on 2026-12-16 after the later work. Automated tests were run, but the apps have not been tried on real shop hardware.
 **Done** = there. **Partial** = some of it. **Missing** = not found.
 The app is now called ShopPilot on screens, windows and the server. Internal names (package, database file, native channels) still say xpertpos so existing data keeps working.
 
@@ -16,17 +16,17 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 
 | V4 launch item | Status | Note |
 |---|---|---|
-| Register, set up business, owner sign-in | Partial | Works. No email verification, no sample-data separation, no business category choice |
-| Licence order, bank details, proof submission | **Missing** | |
-| Super Admin approval and licence issue | **Missing** | No admin panel or admin accounts |
-| Manual licence key entry | **Missing** | |
+| Register, set up business, owner sign-in | Done | Email verification, shop category with matching sample products (added and removed in one step) |
+| Licence order, bank details, proof submission | Done | |
+| Super Admin approval and licence issue | Done | Separate admin accounts with authenticator code; React panel |
+| Manual licence key entry | Done | Also fetched automatically after sign-in |
 | Checkout, receipts, products, barcodes, basic returns | Done | |
 | Stock ledger, receiving, adjustments, low stock | Done | |
 | Suppliers, purchases, customers, expenses, cash | Done | |
-| Staff roles, permissions, audit history | Done | Roles are fixed, not editable templates; no read-only/accountant role |
-| Daily reports, CSV/XLSX import and export | Partial | CSV and PDF; no XLSX; import covers products, customers, suppliers |
-| Offline sales, queued sync, conflict visibility | Partial | Queue and retry work. No conflict queue screen, no sync for every record type |
-| Encrypted backup and tested restore | Partial | Backup file and restore work. The file and the local database are not encrypted |
+| Staff roles, permissions, audit history | Done | Owner-made roles and a read-only Accountant role |
+| Daily reports, CSV/XLSX import and export | Done | CSV, XLSX and PDF export; import covers products, customers, suppliers |
+| Offline sales, queued sync, conflict visibility | Mostly | Queue and retry work. Sync status shows refused changes with the reason and what to do. Offline now covers sales, returns, shifts, expenses, stock, customers (new, edited, payments), products (new and edited) and purchases. Still online-only by design: supplier accounts and payments, transfers between branches, staff and settings, approvals, e-mailing receipts |
+| Encrypted backup and tested restore | Done | Passphrase-encrypted backup file; restore tested; local database encrypted |
 | Hardware baseline and security testing | Partial | Test print only; no tested-hardware list; no penetration test |
 
 ## Functional requirements (section 5)
@@ -34,23 +34,23 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 | Area | Status | Gaps |
 |---|---|---|
 | 5.1 Business setup | Mostly | Shop category, timezone, language stored; sample products added and removed in one step. Category only picks the sample set |
-| 5.2 Checkout | Done | Receipt numbering is configurable by prefix only |
+| 5.2 Checkout | Done | Receipt numbering: prefix, number of digits and next number (never lower, so no repeats) |
 | 5.3 Returns | Mostly | Reasons, restock choice, and now damaged / back to supplier / written off recorded per line |
 | 5.4 Catalogue | Done | Bundles and kits done (parts leave stock, offline too, returns put parts back). Size and colour grid done. Alternate selling units (box, dozen, metre) done for normal products; not for bundles, serial-numbered goods or special orders |
 | 5.5 Inventory | Done | Negative-stock policy, named storage places per shop (a batch sits in one place; stock is not split across places) |
-| 5.6 Purchasing | Mostly | Supplier invoice due dates partly done |
+| 5.6 Purchasing | Done | Supplier invoices carry a pay-by date (or the supplier's days to pay); overdue and due-soon list; start-of-day reminder |
 | 5.7 Customers and credit | Done | Limits, due dates, collections |
 | 5.8 Expenses and cash | Done | Cash close by payment type and sign-off |
 | 5.9 Staff and shifts | Mostly | Read-only Accountant role added. Owner-made roles are built (name, a base access, and the cashier limits it may use without asking) |
 | 5.10 Reports | Done | Sales by cashier (Staff) and by category exist; exports are CSV, XLSX and PDF |
-| 5.11 Productivity helpers | Mostly | Done: Shop Memory (usual items on the till), Start of day checklist with the owner's own lines, Shop Health Snapshot, Unsold Stock Watch (slow and dead stock), Product Information Card and look-up, Cash Difference Explanation, Where Did My Stock Go, Supplier Price Watch, Saved Carts, Bulk Price Preview, Credit and Supplier Due lists, Quick Repeat Purchase. Missing: Shelf Gap Finder (P2), a manager review step beyond "mark as checked" |
+| 5.11 Productivity helpers | Done | Done: Shop Memory (usual items on the till), Start of day checklist with the owner's own lines, Shop Health Snapshot, Unsold Stock Watch (slow and dead stock), Product Information Card and look-up, Cash Difference Explanation, Where Did My Stock Go, Supplier Price Watch, Saved Carts, Bulk Price Preview, Credit and Supplier Due lists, Quick Repeat Purchase. Shelf Gap Finder done. Closed shifts get a manager check with an outcome (OK or needs follow-up) and a note |
 
 ## Product modes and design (sections 4 and 7)
 
 | Item | Status |
 |---|---|
-| Simple and Advanced modes | Partial: switch in Settings; hides special orders, transfers, stock value, customer groups, wholesale and tax fields in Simple. More fields can be gated later |
-| Navigation: Home, Sell, Products, Stock, Purchases, Customers, Reports, More | Partial: close but named differently |
+| Simple and Advanced modes | Done: switch in Settings. V4 gives rules, not a field list, so Simple hides special orders, transfers, stock value, wholesale and tax fields, and customer groups and credit terms. Brand, description, SKU, other barcodes, pack details, serial numbers and warranty sit behind a collapsed "More options". Adding a product in Simple is a Quick add (name, price, barcode). The setup checklist on Home already existed |
+| Navigation: Home, Sell, Products, Stock, Purchases, Customers, Reports, More | Done: tabs now read Sell and Stock; the rest already matched |
 | New colour tokens | Done (Evergreen, Ivory, Tangerine on badges, Ink) |
 | Inter, spacing scale, 44px controls | Done |
 | Online/offline state, last sync, queue count | Done |
@@ -86,7 +86,8 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 | Tenant isolation | Done, with an automated test that attacks about 60 routes and lists with another business's ids (one weak spot found and fixed) |
 | Append-only audit | Done |
 | Encrypted local data and backups | Done (device database and backup files) |
-| Penetration test, dependency and secret scanning in CI | Missing (before launch) |
+| Dependency and secret scanning in CI | Done (npm audit, gitleaks in the CI workflow) |
+| Independent penetration test | Owner item, before launch |
 
 ## Licensing, payments and admin (sections 13 and 14)
 
@@ -101,7 +102,7 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 | Device limit by plan, owner can release a device | Done |
 | User and branch limits from the plan | Done (server refuses over the limit, with a clear message) |
 | Separate admin identity, Argon2id, mandatory authenticator code, lock-out | Done |
-| Super Admin web panel | Done: dashboard, payments queue, businesses, licences, devices, plans, audit. Not built: support requests, customer-data export |
+| Super Admin web panel | Done: dashboard, payments queue, businesses, licences, devices, plans, support requests, audit. Not built: customer-data export |
 | Receipt after verification and refund records | Done (refunds are recorded in the panel; ShopPilot does not move money) |
 | Support requests | Done (shop sends, admin panel lists and closes them) |
 | Email the owner on approval or rejection | Done (needs the server's mail settings) |
@@ -111,15 +112,15 @@ The app is now called ShopPilot on screens, windows and the server. Internal nam
 
 1. **Foundation: done 2026-12-15** (rename, colours, modes, AI helpers off by default).
 2. **Commercial core (Phase 3): done 2026-12-15** (API and app). Limits and emails done.
-3. **Super Admin panel: done 2026-12-15** (plain web pages at `/admin-panel/`).
+3. **Super Admin panel: done 2026-12-15** (first as plain web pages, rebuilt 2026-12-16 in React, TypeScript and Vite; served at `/admin-panel/`).
 4. **Security: done 2026-12-15** (except owner MFA and the encrypted local database, which belongs with step 5).
-5. **Offline and recovery: partly done 2026-12-15** (offline stock, counts, expenses; oversell policy; encrypted backups). Encrypted local database done. Offline returns and shifts done. Still to do: offline customer payments and new customers, clock drift.
+5. **Offline and recovery: done** (stock, counts, expenses, returns, shifts, customers, product edits; oversell policy; encrypted backups and database; clock drift).
 6. **Productivity helpers:** Daily Shop Checklist, Shop Memory, Product Information Card, Unsold Stock Watch and the rest.
 7. **Category modules and pilot.**
 
 ## Decisions needed from the owner
 
-- AI invoice reader and assistant: hide, keep, or remove for launch?
-- Super Admin panel: Flutter web inside the same project, or a separate small web app?
+- AI invoice reader and assistant: hidden by default for launch; keep or remove later?
+- Super Admin panel: decided, a separate React web app.
 - Licence terms the app must enforce: devices, users and branches per package, and what happens when a limit is reached.
 - Which offline oversell policy (permit and reconcile, reserve per device, or restrict).

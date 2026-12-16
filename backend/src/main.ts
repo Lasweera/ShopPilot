@@ -41,10 +41,10 @@ async function bootstrap() {
   app.enableCors({ origin: origins.length ? origins : !production });
 
   // The Super Admin panel: plain files, its own address, no shop access.
-  // The panel lives in the repository's web/ folder. ADMIN_PANEL_DIR points elsewhere, for a server deployed without it.
-  const panel = [process.env.ADMIN_PANEL_DIR, join(__dirname, '..', '..', 'web', 'admin-panel')].find((d) => d && existsSync(join(d, 'index.html')));
+  // The panel (React, built with `npm run build` in web/admin-panel) lives in the repository's web/ folder. ADMIN_PANEL_DIR points elsewhere, for a server deployed without it.
+  const panel = [process.env.ADMIN_PANEL_DIR, join(__dirname, '..', '..', 'web', 'admin-panel', 'dist')].find((d) => d && existsSync(join(d, 'index.html')));
   if (panel) app.use('/admin-panel', serveStatic(panel, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
-  else console.warn('[config] The admin panel files were not found (web/admin-panel): /admin-panel/ is not served. Set ADMIN_PANEL_DIR to enable it.');
+  else console.warn('[config] The admin panel files were not found (web/admin-panel/dist: run `npm run build` there): /admin-panel/ is not served. Set ADMIN_PANEL_DIR to enable it.');
   app.setGlobalPrefix('api/v1');
 
   const port = process.env.PORT ?? 3000;

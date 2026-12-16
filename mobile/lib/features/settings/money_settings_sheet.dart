@@ -18,6 +18,8 @@ Future<void> showMoneySettings(BuildContext context, Business business) async {
   final taxName = TextEditingController(text: business.taxName);
   final taxRate = TextEditingController(text: fmtQty(business.taxRate));
   final prefix = TextEditingController(text: business.invoicePrefix);
+  final digits = TextEditingController(text: '${business.invoiceDigits}');
+  final next = TextEditingController(text: '${business.nextInvoiceNumber}');
   var inclusive = business.taxInclusive;
   var rounding = business.cashRounding;
   final provider = context.read<BusinessProvider>();
@@ -36,6 +38,8 @@ Future<void> showMoneySettings(BuildContext context, Business business) async {
             'taxInclusive': inclusive,
             'cashRounding': rounding,
             'invoicePrefix': prefix.text.trim(),
+            'invoiceDigits': int.parse(digits.text.trim()),
+            'nextInvoiceNumber': int.parse(next.text.trim()),
           });
           pos.pricing = Pricing.of(provider.business);
         },
@@ -54,7 +58,31 @@ Future<void> showMoneySettings(BuildContext context, Business business) async {
           SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Shelf prices already include tax')), value: inclusive, onChanged: (v) => setState(() => inclusive = v)),
           Text(tr('Round bill totals to'), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
           FilterChips<double>(options: _roundingSteps, selected: rounding, onSelected: (v) => setState(() => rounding = v)),
-          TextFormField(controller: prefix, maxLength: 10, decoration: InputDecoration(labelText: tr('Invoice number prefix'), hintText: 'INV-', counterText: '')),
+          TextFormField(controller: prefix, maxLength: 10, decoration: InputDecoration(labelText: tr('Invoice number prefix'), hintText: 'INV-', counterText: ''), onChanged: (_) => setState(() {})),
+          TextFormField(
+            controller: digits,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: tr('Digits in the number'), helperText: tr('3 to 9, padded with zeros'), counterText: ''),
+            onChanged: (_) => setState(() {}),
+            validator: (v) {
+              final n = int.tryParse((v ?? '').trim());
+              return n == null || n < 3 || n > 9 ? tr('3 to 9') : null;
+            },
+          ),
+          TextFormField(
+            controller: next,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: tr('Next receipt number'), helperText: tr('It can only go up, so no number is used twice')),
+            onChanged: (_) => setState(() {}),
+            validator: (v) {
+              final n = int.tryParse((v ?? '').trim());
+              return n == null || n < business.nextInvoiceNumber ? tr('Not lower than {0}', [business.nextInvoiceNumber]) : null;
+            },
+          ),
+          Builder(builder: (_) {
+            final d = (int.tryParse(digits.text.trim()) ?? 6).clamp(3, 9), n = int.tryParse(next.text.trim()) ?? 1;
+            return Text(tr('The next receipt will read {0}', ['${prefix.text.trim()}${'$n'.padLeft(d, '0')}']), style: const TextStyle(color: AppColors.muted, fontSize: 13));
+          }),
         ],
       ),
     ),

@@ -30,7 +30,7 @@ Admin API (all under `/api/v1/admin`, sign in with `POST /login` using email, pa
 | Deactivate a lost device | `POST /devices/:businessId/:id/deactivate` |
 | Audit | `GET /audit` |
 
-**The panel:** open `http://<server>/admin-panel/` in a browser and sign in with the email, password and authenticator code. It has Dashboard, Payments (approve only after ticking that you have seen the money; reject with a reason; view the slip), Businesses, Licences (show key, suspend, reactivate, revoke, deactivate devices), Plans and Audit trail. What each admin sees depends on their role. The calls above are what it uses.
+**The panel** (build it first with `npm ci && npm run build` in `web/admin-panel`): open `http://<server>/admin-panel/` in a browser and sign in with the email, password and authenticator code. It has Dashboard, Payments (approve only after ticking that you have seen the money; reject with a reason; view the slip), Businesses, Licences (show key, suspend, reactivate, revoke, deactivate devices), Plans and Audit trail. What each admin sees depends on their role. The calls above are what it uses.
 
 ## Emails
 

@@ -120,7 +120,7 @@ All server test files pass; 75 app checks pass; release APK built.
 
 ## Stage 18: Super Admin web panel (2026-12-15)
 
-- `backend/admin-panel/` (plain HTML, CSS and JavaScript, no libraries) served at `/admin-panel/`. Separate sign-in, role-aware screens, reasons required for serious actions, approval needs a "seen the money in the bank" tick.
+- `web/admin-panel/` (rebuilt in Stage 31 as React, TypeScript and Vite; it began as plain HTML, CSS and JavaScript) served at `/admin-panel/`. Separate sign-in, role-aware screens, reasons required for serious actions, approval needs a "seen the money in the bank" tick.
 - Tried in a browser against a throwaway database: sign-in, approve, reject, suspend, audit trail.
 - Not done: support requests, invoices for approved payments, approval emails.
 
@@ -221,3 +221,67 @@ Android check (2026-12-16): the owner opened the encrypted-database build on the
 - Storage places (`StorageLocation`, `Inventory.locationId`): label where each batch is kept.
 - Migrations 20261218000000_item_units, 20261218010000_staff_roles, 20261218020000_locations.
 - 21 server suites and 128 app tests pass; npm audit 0.
+
+## Stage 31: admin panel rebuilt in React + TypeScript + Vite (2026-12-16)
+
+- `web/admin-panel` is now a Vite project: React 19, TypeScript (strict), React Router (hash routes, so no server fallback is needed), TanStack Query for server data, native `<dialog>` for dialogs. No UI library; the earlier look is kept in `src/styles.css`.
+- Same pages and rules as before: sign-in with authenticator code, dashboard, payments (approve needs the bank check ticked, reject needs a reason, slip viewer, repeated bank reference warning), businesses with search and CSV export, licences (key, suspend, reactivate, revoke, devices, refunds, history), support requests, plans, audit trail. Pages follow the admin role (super admin, support, finance).
+- The sign-in token lives only in memory and `sessionStorage`; text is rendered by React, never as HTML.
+- 8 tests (Vitest and Testing Library): sign-in, role-based menu, approval gate, reason gate, licence actions by role, formatting. Checked in a browser against a demo server: sign-in, dashboard, payments, businesses, licence page, over-refund refusal, refund, audit trail, plans, support.
+- Backend now serves `web/admin-panel/dist` (run `npm run build` there); `ADMIN_PANEL_DIR` overrides the folder.
+
+## Stage 32: sync problems screen (2026-12-16)
+
+- Sync status now separates "Needs your attention" (changes the server refused) from "Waiting to send". Each entry opens a details sheet: when it was made on the device, what it holds (a sale shows items, total, customer), why it was refused in plain words, what to do, and Try again / Discard. "Try again" is hidden when retrying cannot help (licence, permission, duplicate). Customers made offline now show their name.
+- Code: `mobile/lib/features/sync/sync_problem.dart` (reason wording), `sync_status_screen.dart`. Test: `mobile/test/sync_problem_test.dart`.
+- Figma: **not yet updated** (the Figma tool call limit for the free plan was reached). Update the Sync status screen in file 2TOSayhTRcPO2hkshNGrGC once the limit resets.
+
+## Stage 33: more of the shop works offline (2026-12-16)
+
+- Changing a saved product (name, price, SKU, cost and so on) and changing a saved customer now work with no connection: the change shows at once, waits in the queue and is sent in order. A product or customer made offline and then edited has its waiting copy changed, so only one create is sent. Units, bundle parts and a new picture appear after the change is sent.
+- `SyncService.patchOrQueue` and `PATCH` support in queued calls. Changes set values, so a repeat is harmless; the last change sent stands.
+- Test: `mobile/test/offline_edit_test.dart`. 135 app tests pass.
+- Left online on purpose: supplier accounts and payments, transfers, staff, settings, approvals, receipts by e-mail.
+
+## Stage 34: supplier invoice due dates and reminders (2026-12-16)
+
+- Each supplier invoice can carry its own pay-by date (`Purchase.dueDate`, migration `20261218030000_purchase_due`). Without one, the supplier's usual days to pay apply, as before. An invoice with neither is not tracked.
+- `GET /purchasing/payables` lists every unpaid invoice, soonest first, marked OVERDUE, DUE_SOON (next 7 days) or LATER, with totals. Part payments settle the oldest invoice first. The supplier page now lists its unpaid invoices (`openInvoices`).
+- The receive-goods form has an optional "Pay by" date. The start-of-day checklist shows a "Supplier invoices on time" line for managers and opens Suppliers.
+- Test: `backend/test/e2e/s30.js`. 135 app tests pass. Figma still needs the Sync status screen, the Unpaid invoices block and the Pay by button added.
+
+## Stage 35: status notes tidied (2026-12-16)
+
+- `V4_GAP_CHECK.md` rows that still said Missing or Partial for finished work (licensing, admin panel, staff roles, XLSX, encrypted backup, purchasing, CI scans) now say Done. Penetration test is listed as an owner item.
+- `RELEASE.md` test counts and paths corrected (22 server suites, 135 app tests, `backend`).
+
+## Stage 36: manager shift check and tab names (2026-12-16)
+
+- Closed shifts: a manager can mark one checked or "needs follow-up" and add a note (`Shift.reviewOutcome`, `reviewNote`, migration `20261218040000_shift_review_note`). Shown on the shift list and details, and in the audit trail.
+- Bottom tabs renamed to match V4: POS is now Sell, Inventory is now Stock.
+- Test: `backend/test/e2e/s11.js` extended. 135 app tests pass.
+- Not done: gating more fields in Simple mode (needs a decision on which fields), and the Super Admin customer-data export (a privacy decision, see V4_GAP_CHECK.md). Figma still needs the Sync status screen, Unpaid invoices block, Pay by button, shift check note box and the two tab names.
+
+## Stage 37: Simple mode fields
+
+V4 says Simple mode shows essential fields and hides optional ones behind expansion, but lists no fields, so the choice follows those rules.
+
+- Product form: in Simple, brand, description, SKU, other barcodes, "bought in" pack name and size, serial numbers and warranty move into a collapsed "More options" card. It opens by itself when the product already has any of them. Fields stay built, so saved values are kept and checked. Advanced shows them in place as before.
+- Quick add (`features/items/quick_add.dart`): in Simple, "Add product" opens a small dialog with name, price and optional barcode, with a "More details" button to the full form. Advanced opens the full form.
+- Customer form: group, credit limit and days to pay show only in Advanced, or when the customer already has them.
+- Not changed: purchase receiving (invoice number and tax share one row and the invoice scan fills them), and the supplier terms fields.
+- Tests: 137 app tests pass (2 new in `test/simple_mode_test.dart`); analyzer unchanged at 36 info items. Sinhala and Tamil added for 5 new strings.
+- Not done: Figma update (tool limit earlier).
+
+## Stage 38: Gift receipts
+
+- Receipt screen has a gift icon that opens a Gift receipt: items and quantities (and serial numbers) with no prices, discounts, totals, payments or customer name. It prints and copies the same way. No return, link or email buttons on it.
+- Test added; 138 app tests pass; analyzer unchanged at 36 info items. Sinhala and Tamil added.
+- Checked against V4 section 6: FEFO picking (earliest expiry first on sale), wastage adjustment, variants, serial and warranty, unit conversions and bundles were already built. Gift receipts were the one missing category item.
+
+## Stage 39: Receipt numbering
+
+- Settings, Currency and tax: prefix, digits (3 to 9) and next receipt number, with a preview. The server refuses a lower next number, so a receipt number is never used twice. New column `Business.invoiceDigits` (migration `20261218050000_invoice_digits`, applied to local `pos_db`).
+- New server suite s31 (23 suites now pass); 138 app tests pass; analyzer unchanged.
+- Not changed: shop category still only sets electronics defaults (serial numbers, 12 months warranty) and picks the sample products. V4 asks category to configure defaults, but which defaults is a shop-by-shop judgement, so none were guessed.
+- Figma: Currency and tax sheet gains Digits and Next receipt number fields (add to FIGMA_PENDING.md).

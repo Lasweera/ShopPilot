@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../widgets/stock_badge.dart';
 import '../../core/models/numbers.dart';
 import 'product_form.dart';
+import 'quick_add.dart';
 import 'product_tools.dart';
 import '../widgets/states.dart';
 import '../widgets/search_field.dart';
@@ -56,6 +57,11 @@ class _ItemsScreenState extends State<ItemsScreen> {
 
   /// Adds an item, or edits [item] when one is given.
   Future<void> _open([Item? item]) async {
+    // Simple mode adds a new product with a short form; Advanced opens the full one.
+    if (item == null && !(context.read<BusinessProvider>().business?.advancedMode ?? false)) {
+      await showQuickAdd(context);
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductForm(item: item)));
   }
 
