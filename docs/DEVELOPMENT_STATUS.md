@@ -1,0 +1,223 @@
+# XpertPOS: build status against the product specification
+
+Spec: `Downloads/retail_pos_product_feature_specification.docx`. Updated as work proceeds. Nothing is deployed.
+
+## Stages (in order)
+1. **Catalogue and tax**: PRD-01..07, 09, 10; POS-06; SYS-02 (currency, rounding, tax); INV-05, INV-13; invoice numbering; cost snapshot per sale line; audit log table.
+2. **Purchasing and stock**: PUR-01..08; INV-09, INV-10; FIN-04; NEW-07.
+3. **Customers, staff, control**: CUS-05..07; EMP-03, 06, 07; NEW-09; POS-11 exchanges; POS-12 search; POS-14.
+4. **Money and reports**: FIN-02, 03, 05, 06; REP-01..10; PRD-05 export.
+5. **Devices and system**: branches (SYS-03, INV-11, NEW-17); PRD-08; INT-01, INT-04; SYS-04, SYS-05.
+6. **Insights**: NEW-01..06, 08, 10..16, 18.
+
+## Progress
+- **Stage 1 done** (backend test `s1.js`, app tests): PRD-01..07, 09, 10, POS-06, SYS-02 currency/rounding/tax, INV-05, INV-13, invoice numbers, cost snapshot, audit log + screen. Migration `20261213040000_catalogue_and_tax`.
+  - Left for later stages: serial entry on the purchase screen (stage 2), CSV export of reports (stage 4).
+
+## Needs something from the owner (built as far as possible)
+- INT-02 payment terminals: a payment provider and merchant account.
+- INT-03 SMS: a messaging provider account (email and share sheet work without).
+- NEW-01/04/11 AI features: an Anthropic API key on the server.
+- INT-01 printers: real hardware to verify.
+- SYS-02 languages: translated text for any language other than English.
+- SYS-04 restore: database backups at the hosting provider.
+
+## Done before this plan
+Checkout (cart, discounts, split payment, hold, custom items), returns, stock adjust/count/ledger, customers with credit, shifts, expenses, offline sync.
+
+## Backend code backup taken before stage 1
+Session scratchpad `before-full`. The project is not a git repository.
+
+**Stage 2 done** (purchase orders, receiving with damaged goods, supplier invoices/payments/balances/returns, cost history and comparison, cost-rise alert, stock value). Migration `20261213050000_purchasing` counts earlier purchases as paid. FIN-04 combined receivables/payables view moves to stage 4.
+
+**Stage 3 done** (customer groups and pricing, loyalty points, emailed receipts with consent, price override, manager approval requests incl. remote, exchanges, sales search, shift on each sale). Voids: there is no separate void; cancelling a completed sale is a full refund, under the refund permission. Approval notices are polled every 20s while the app is open (no push notifications). Migration `20261213060000_customers_approvals`. Device on each sale moves to stage 5; copy of customer statement to stage 4.
+
+**Stage 4 done** (16 reports with CSV and PDF export, gross profit/tax/cash from recorded costs, receivables and payables, expense receipt photos, profit on dashboard). Also fixed a stage 1 bug: Dashboard and Reports failed to load when anything was low on stock. Migration `20261213070000_expense_attachments`. PDFs use a Latin-only built-in font; other scripts print as '?'.
+
+**Stage 5 done** (branches with their own stock, transfers with send/count-in/cancel and suggested moves, device list with block and branch assignment, barcode label sheets, ESC/POS network printer and cash drawer, full data download, read-only API keys). Suspending a staff member now takes effect at once. Migration `20261213080000_branches_devices_api`.
+Left out: Bluetooth/USB printers (need a plugin), payment terminals (INT-02) and SMS (INT-03) need a provider account, app translation (SYS-02) needs translators, restore-from-backup is done with the database host's backups.
+
+**Stage 6 done** (Assistant page: questions in everyday words, daily briefing, reorder suggestions, slow/dead stock, expiry risk, unusual activity, health explanation, end-of-day checklist; scan-to-count and "what changed it" on stock counts; invoice and receipt reading from a photo; customer receipt links with warranty dates; setup checklist on the dashboard). Migration `20261213090000_insights_receipts`.
+
+Needs the owner:
+- `ANTHROPIC_API_KEY` on the server turns on photo reading and open questions (`ANTHROPIC_MODEL` optional, default `claude-opus-5-5`). Photos of invoices/receipts and sales totals are then sent to Anthropic. The common questions work without it. Tested against a stand-in server only, never the real service.
+- Voice search (NEW-14) is not built: it needs a speech plugin. The keyboard's microphone key works in any search box.
+- PDF invoices are accepted by the server; the app only picks photos.
+
+**Before using the new app:** deploy the backend and run `npx prisma migrate deploy`. The new app does not work fully against the old server.
+
+
+Stage 8: all server test files and 60 app checks pass; release APK built (`mobile/build/app/outputs/flutter-apk/app-release.apk`, signed with the debug key, so it needs a real key before Play Store). Not tried on a real device or printer. `mobile/test/widget_test.dart` is the old Flutter template and does not compile.
+
+**Stage 9 (gaps found on re-reading the specification) done.** Stock staff role (counts, adjusts, receives, transfers; no selling, money or customers); device name in the activity log; own units, selling in parts, and receiving by the box; receipt header line, logo/cashier switches, logo on the receipt printer; PDF invoices; delivery trip cost in transfer suggestions. Migration `20261213100000_stock_role_units_receipts`. Server tests s1-s7 and e2e1-4 pass; 65 app checks pass.
+
+Not tried on a device: the Android PDF chooser (`MainActivity.kt`) and logo printing. Own units and box buying are not part of CSV import/export. Cost per piece from a box price is rounded to 2 decimals, so a total can differ slightly from the invoice.
+
+Still needs the owner: voice search (speech plugin), Bluetooth/USB printers (model), card terminals and SMS (provider accounts), translations, AI key, release signing key, deployment.
+
+**Receipt printing:** besides network printers, the app now prints over Bluetooth and USB on Android (`Printers.kt`) and to installed printers on Windows (`lib/core/windows_printer.dart`). Choose under Settings, Printer and data. Not yet tried with a physical printer.
+
+
+**Stage 10: voice, languages, restore.** These replace the "still needs" notes above about voice search, translations and restore.
+
+- **Voice (NEW-14), Android only.** The microphone in the top bar uses the phone's own speech recogniser. It opens a screen by name, finds products (adding one to the sale needs a yes), and for owners and managers passes a question to the Assistant. Command words in Sinhala and Tamil are limited to "open/show", "find" and "add". Not tried on a device.
+- **Languages (SYS-02).** English, Sinhala and Tamil, chosen per device under Settings. Text is wrapped in `tr()` (`lib/core/i18n.dart`); translations are in `i18n_si.dart` and `i18n_ta.dart`, keyed by the English. New text shows in English until it is added to both. The translations were written by the AI and need checking by a native speaker. Still English: printed and PDF receipts and report PDFs (Latin letters only), date pickers and other built-in Flutter text, and messages sent by the server.
+- **Restore (SYS-04).** Settings, Printer and data, "Restore from a copy" puts a downloaded export into an empty shop (`POST /business/restore`, owner only). Staff get new passwords, shown once. API keys, devices and pending approvals are not restored. Needs the backend deployed; there is no new migration for it.
+- **Database backups.** The download is per shop and manual. Also turn on automatic backups at the database host, or run `pg_dump "$DATABASE_URL" -Fc -f xpertpos.dump` on a schedule and keep copies elsewhere; test one with `pg_restore` into a spare database.
+
+All server test files pass; 75 app checks pass; release APK built.
+
+## Stage 11: Windows desktop
+
+- Database: Windows and Linux use `sqflite_common_ffi` with the SQLite built into Windows (`winsqlite3`, set under `hooks:` in pubspec.yaml). Data is kept in `%APPDATA%\XpertPOS`. Setup is in `lib/core/offline/desktop_database.dart`.
+- Build: `flutter build windows --release`. Needs Visual Studio Build Tools with the MSVC compiler and the C++ ATL of the same version (not the Preview ATL).
+- Checked: clean build, log-in screen opens, secure storage write/read/delete, database write/read. Desktop-size screenshots come from widget tests.
+- Still to check: everything after log-in on a real window, keyboard and mouse use, window sizes, printing. Still to do: installer (include the Visual C++ runtime), app name and company in `windows/runner/Runner.rc`. Voice and camera scanning are phone-only.
+
+## Stage 12: Remember me and Figma screens
+
+- Log-in has a "Remember me" tick (on by default). Unticked, the login is dropped the next time the app starts; unsynced sales are kept. Passwords are never stored for it.
+- Settings: only Change password sits under Security now.
+- Figma (file 2TOSayhTRcPO2hkshNGrGC): Settings, Log in and More brought up to date; screens 23-43 added. These are drawings made from the app's screens, not exports. Sinhala text is shown in English there because Figma has no Sinhala font.
+- `lib/core/api/api_config.dart` points at http://localhost:3000; restore the live address before release.
+
+## Stage 13: v2 development, first batch (2026-12-14)
+
+- v2 quick wins: darker status colours, below-cost warning and margin, blind stock count, full bulk price preview, last backup and last sync times, repeat a purchase order.
+- Customer and supplier import (paste from a spreadsheet, managers only).
+- Customer credit limit and days to pay; supplier days to pay; overdue amounts. A cashier going over a limit needs manager approval; managers and owners are warned only.
+- Database migration `20261214000000_credit_terms`: run `npx prisma migrate deploy` when deploying, then restart the server.
+- Gap list and remaining order: `V2_GAP_CHECK.md`.
+
+## Stage 14: v2 cash close and store credit (2026-12-14)
+
+- Closing a shift can count card, bank transfer and other totals; a manager marks closed shifts as checked (not their own, unless owner).
+- Store credit: a return can go to the customer's account beyond what was owed. A negative balance is their credit, spent through "On account" without needing approval.
+- Database migration `20261214010000_shift_tenders`.
+
+## Stage 15: v2 special orders and deposits (2026-12-14)
+
+- New "Special orders" screen: take an order with a deposit, move it through Taken / On order / Ready, collect the balance (which records the sale and deducts stock), or cancel and give the deposit back.
+- Deposits count in the cash shift. Inventory shows how many are reserved (information only).
+- Not covered: serial-numbered products, paying the balance on account, linking to purchase orders, automatic customer messages (there is a copy button).
+- Database migration `20261214020000_special_orders`.
+
+## Stage 16: V4 foundation (2026-12-15)
+
+- The product is now ShopPilot on screens and windows. New colours from V4.
+- Simple and Advanced modes (Settings, owner or admin). New businesses start in Simple.
+- The AI helpers (invoice and receipt reading, the assistant) are off by default and need Advanced mode and a switch; the server refuses them while off.
+- Database migration `20261215000000_modes`.
+- Next from `V4_GAP_CHECK.md`: licensing and payments, then the Super Admin panel.
+
+## Stage 17: V4 licensing core (2026-12-15)
+
+- Server: licence plans, orders, bank-transfer payment submissions, admin approval, signed Ed25519 licence keys, device limits, admin accounts with Argon2id and authenticator codes, admin audit. Operator set-up: `docs/LICENSING.md`.
+- App: Licence screen (Settings, owner), purchase and payment flow, manual key entry, and a lock screen when the server requires a licence. Keys are checked offline with a built-in Ed25519 check (tested against RFC 8032 vectors).
+- `LICENSE_ENFORCEMENT` is off by default in development.
+- A development signing key was added to `backend/.env`. Make a new production key and put its public half in the app before release.
+- Database migration `20261215010000_licensing`.
+
+## Stage 18: Super Admin web panel (2026-12-15)
+
+- `backend/admin-panel/` (plain HTML, CSS and JavaScript, no libraries) served at `/admin-panel/`. Separate sign-in, role-aware screens, reasons required for serious actions, approval needs a "seen the money in the bank" tick.
+- Tried in a browser against a throwaway database: sign-in, approve, reject, suspend, audit trail.
+- Not done: support requests, invoices for approved payments, approval emails.
+
+## Stage 19: plan limits and payment emails (2026-12-15)
+
+- Users and branches are limited by the plan once licences are enforced (`PLAN_LIMIT`).
+- Owner emailed when a payment is approved (with a payment receipt) or rejected (with the reason). Tested against a pretend mail server.
+- No database change.
+
+## Stage 20: V4 security (2026-12-15)
+
+- Argon2id passwords (old ones upgrade on sign-in). Access tokens last 15 minutes (`JWT_ACCESS_EXPIRES_IN`); the app renews them with a rotating refresh token. Sessions can be listed and ended; ending one works at once.
+- Email check and password reset by six-digit code. Sensitive actions (buy a licence, add staff, backup, restore) need a checked email when the server can send email. Existing accounts count as checked.
+- Account lock-out after repeated wrong passwords.
+- New automated tests: sign-in security, and a cross-business attack test over about 60 routes and lists.
+- Database migration `20261215020000_security`.
+- Old signed-in apps lose their session after at most a day and must sign in again once.
+
+## Stage 21: V4 offline and recovery, first part (2026-12-15)
+
+- Stock changes, stock counts and expenses can be made with no connection. They are kept on the device, shown at once, and sent in order (`API_CALL` outbox entries; each carries a `clientRef`).
+- Oversell policy (`oversellPolicy`): an offline sale that arrives when stock ran short is accepted (batch `OVERSOLD` goes negative, audit `OVERSOLD`) or refused. Inventory shows "Oversold: count it".
+- Backups are locked with a passphrase (scrypt + AES-256-GCM) on download and opened on restore.
+- Database migration `20261215030000_oversell_policy`.
+- Not done: encrypted on-device database (needs a package such as SQLCipher), offline returns, shifts, cash movements, customer payments.
+
+## Stage 22: encrypted local database (2026-12-15)
+
+- The on-device database is now SQLite3MultipleCiphers on Windows and Android (`sqflite_common_ffi` on both). `pubspec.yaml` hook `source: sqlite3mc`; the build downloads `sqlite3mc.dll` (Windows) and `libsqlite3mc*.so` (Android) from the sqlite3.dart GitHub releases, hash-checked. Android APK grew by about 6 MB.
+- The key is random, kept in secure storage (`local_db_key`). A database from an earlier version is encrypted in place at first start. If the key is ever lost, the old file is kept aside (`xpertpos.db.unreadable-...`) and a fresh database starts; data returns from the server, but anything still waiting to sync in the old file would not.
+- Tested: new database unreadable on disk, old plain database migrated with its queue intact, wrong key keeps the old file; the real Windows app creates an encrypted file.
+- Not tested: Android at runtime. Try it on the emulator before relying on it.
+
+Android check (2026-12-16): the owner opened the encrypted-database build on the Android emulator and logged in without problems. Reminder: after an emulator restart run `adb reverse tcp:3000 tcp:3000`.
+
+## Stage 23: V4 daily helpers (2026-12-16)
+
+- The old "Assistant" page is now "Shop helpers" and is always available to managers (it holds the briefing, reorder, slow stock, expiry, unusual activity, close the day, and the new items). It does not need the AI switch; only the optional AI answers do.
+- New: Start of day (device checks, shop checks, owner's own checklist lines ticked per day), Product Information Card and look-up (long-press a product on the till, or Products menu), Usual items on an empty till, and a required reason when a closed drawer is over or short.
+- Database migration `20261216000000_helpers`.
+- A product from another business now answers "not found" (was "forbidden").
+
+## Stage 24: offline returns (2026-12-16)
+
+- While online the app saves the last month's sales (up to 60) with what can still be returned (`GET /returns/recent`). Offline, Transactions shows them and a return can be taken against any of them; it is queued (`API_CALL` /returns with a `clientRef`), the saved copy is updated so the same goods can't come back twice, and the stock list shows the goods back.
+- A cashier who needs approval for refunds (`cashierCanRefund` off) must still be online. Managers and owners can take returns offline.
+- The server checks each return again when it arrives; a refusal waits on the Sync screen.
+- Sales made offline and not yet sent cannot be returned until they are sent. No database change.
+
+## Stage 25: bundles and size grid (2026-12-16)
+
+- Bundles (kits): an item with `isBundle` and parts (`BundleComponent`). It has no stock of its own: its stock shows as what the scarcest part allows; selling it (online or offline) takes the parts out of stock and costs what they cost; a return with "put back in stock" restocks the parts. No nesting, no serial-numbered parts, nothing can be bought or counted into a bundle. Parts are included in backups.
+- Size and colour grid: `POST /items/:id/variants` makes every size x colour variant (name, code like SHIRT-M-RED, price copied, optional opening stock); repeats add only what is new. In the app: product menu, "Add sizes and colours".
+- Database migration `20261216010000_bundles`.
+- The bundle switch shows in Advanced mode.
+
+## Stage 26: offline shifts (2026-12-16)
+
+- A shift can be opened, have cash put in or taken out, and be closed with no connection. The app keeps the last shift figures the server gave (`shift_snapshot`, refreshed after anything that moves cash) and adds what is waiting to be sent: offline sales (cash less change, card and bank totals), cash moves, drawer expenses, refunds.
+- Opening and closing carry a `clientRef` (`Shift.openRef`, `Shift.closeRef`) so sending them twice does nothing the second time.
+- The server works the shift out again at close. A difference between this device's figure and the server's shows as a difference to explain (a reason is required), never as a wrong ledger. Times are the server's when each item arrives, in order.
+- Closing is still held back while sales are waiting to send and there IS a connection (the server's figure would miss them); with no connection the device's own figure is used.
+- Database migration `20261216020000_shift_refs`.
+- Not done: customer payments and new customers offline (the customer list is not saved on the device).
+
+## Stage 27: release preparation (2026-12-16)
+
+- Server tests moved into the project (`backend/test/e2e`, run with `npm run test:e2e`, Postgres via `TEST_DATABASE_URL`); app tests moved into `mobile/test` with machine-independent font loading. CI workflows added for both.
+- `npm audit fix` applied (approved): 26 findings down to 14, all needing major upgrades (see RELEASE.md section 4).
+- Production start-up check (`src/config/production.ts`), trust-proxy and CORS allow-list settings, a complete `.env.example`, package renamed `shoppilot-backend`.
+- The server address and licence public key are now `--dart-define` build settings (`API_BASE_URL`, `LICENSE_PUBLIC_KEY`); Android release signing reads `android/key.properties`; `tools/build-release.ps1` refuses development values.
+- `RELEASE.md` at the project root lists everything only the owner can do.
+
+## Stage 28: NestJS 12 (2026-12-16)
+
+- Upgraded @nestjs/common, core, platform-express, config, jwt, passport, mapped-types to 12, throttler to 6.8, nodemailer to 10. One code change (`getOrThrow` for the JWT secret). All 14 e2e suites pass; rate limiting checked on a running server.
+- npm audit: 4 findings left, all via bcrypt's install tooling (see RELEASE.md section 4). Backup of the old package.json and lock file is in the session scratchpad only.
+
+## Stage 29: remaining V4 features, batch (2026-12-17)
+
+- bcrypt replaced by bcryptjs (npm audit: 0 findings).
+- Clock drift (X-Device-Time / X-Server-Time, Device.clockSkewSec, audit CLOCK_DRIFT), return disposition (DAMAGED / SUPPLIER_RETURN), negative-stock policy (`allowNegativeStock`).
+- XLSX export for reports (own zip writer, no package).
+- Offline customers: `Customer.clientRef`, CREATE_CUSTOMER outbox, offline customer payments, customer screen works from the saved list.
+- Admin panel: support requests, refund records, businesses CSV export (logged). Shop side: "Contact ShopPilot".
+- Optional two-step sign-in for any user (`mfaSecret`, `mfaEnabledAt`; `code` on login).
+- Accountant role (read-only), shop category / timezone / language, sample products, Shelf gap finder.
+- Migrations 20261217000000_policies, 20261217010000_customer_ref, 20261217020000_support_mfa, 20261217030000_roles_setup.
+- 18 server suites and 119 app tests pass. The admin panel support, refund and export pages were then clicked through in a browser (2026-12-17) and worked.
+
+## Stage 30: the last optional features (2026-12-18)
+
+- Offline: customer history kept for offline reading; a customer made offline can be edited before it is sent.
+- Shop category suggests turning on Advanced mode and presets new electronics products (serials, 12-month warranty).
+- Alternate selling units (`ItemUnit`, `OrderItem.unitName/unitFactor`): a box takes its units out of stock, costs what they cost, returns put the units back. Cart lines are per product and unit; works offline.
+- Owner-made roles (`StaffRole`, `User.staffRoleId`): name, base access, and cashier limits (discount, refund, credit, one-off item, price). Takes effect at once.
+- Oversell policy "reserve per till" (`RESERVE_DEVICE`): each till may sell only stock / active tills while offline.
+- Storage places (`StorageLocation`, `Inventory.locationId`): label where each batch is kept.
+- Migrations 20261218000000_item_units, 20261218010000_staff_roles, 20261218020000_locations.
+- 21 server suites and 128 app tests pass; npm audit 0.

@@ -1,0 +1,2 @@
+ALTER TABLE "Customer" ADD COLUMN "creditLimit" DECIMAL(10,2), ADD COLUMN "creditDays" INTEGER;
+ALTER TABLE "Supplier" ADD COLUMN "termDays" INTEGER;

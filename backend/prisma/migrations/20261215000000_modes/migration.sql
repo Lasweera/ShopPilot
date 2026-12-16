@@ -1,0 +1,1 @@
+ALTER TABLE "Business" ADD COLUMN "advancedMode" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "aiFeatures" BOOLEAN NOT NULL DEFAULT false;

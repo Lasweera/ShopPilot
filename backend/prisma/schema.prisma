@@ -1,0 +1,1146 @@
+// XpertPOS - Prisma schema
+// Multi-tenant: every business-owned table carries a businessId column.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  CASHIER
+  INVENTORY // stock work only: no selling, money or customer details
+  ACCOUNTANT // looks at records and reports, changes nothing
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  OPEN // cart is being built, not yet paid
+  COMPLETED // paid, Sale record created
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  OTHER
+  CREDIT // on the customer's account, to be paid later
+  POINTS
+  DEPOSIT // paid earlier, against a special order
+}
+
+enum MovementType {
+  SALE
+  RETURN
+  PURCHASE
+  OPENING // stock added by hand
+  ADJUSTMENT
+  COUNT
+  DAMAGE
+  LOSS
+  WASTAGE
+  PURCHASE_RETURN
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+// A tenant. One row per registered business using the SaaS.
+model Business {
+  storageLocations        StorageLocation[]
+  staffRoles              StaffRole[]
+  // What kind of shop this is. It only suggests defaults; nothing is locked to it.
+  shopCategory            String?
+  timezone                String            @default("Asia/Colombo")
+  locale                  String            @default("en")
+  // Lets a sale go through even when stock says there is not enough; the shortfall is flagged and audited.
+  allowNegativeStock      Boolean           @default(false)
+  checklistItems          ChecklistItem[]
+  // What happens when a sale rung up offline turns out to be more than the stock: BLOCK refuses it
+  // when it syncs; ALLOW_OFFLINE accepts it, lets the batch go negative and flags it for review.
+  oversellPolicy          String            @default("ALLOW_OFFLINE")
+  licenseOrders           LicenseOrder[]
+  license                 License?
+  // Simple by default; Advanced shows the extra controls.
+  advancedMode            Boolean           @default(false)
+  // The AI helpers, off unless the owner turns them on.
+  aiFeatures              Boolean           @default(false)
+  specialOrders           SpecialOrder[]
+  receiptHeader           String?
+  receiptShowLogo         Boolean           @default(true)
+  receiptShowCashier      Boolean           @default(true)
+  publicReceipts          Boolean           @default(false) // customers may open a receipt by its link
+  branches                Branch[]
+  devices                 Device[]
+  transfers               StockTransfer[]
+  apiKeys                 ApiKey[]
+  loyaltyEnabled          Boolean           @default(false)
+  pointsPerAmount         Decimal           @default(100) @db.Decimal(10, 2) // spend this much for one point
+  pointValue              Decimal           @default(1) @db.Decimal(10, 2) // what one point is worth
+  cashierCanOverridePrice Boolean           @default(false)
+  customerGroups          CustomerGroup[]
+  approvals               ApprovalRequest[]
+  id                      String            @id @default(uuid())
+  name                    String
+  logoBase64              String?           @db.Text // small compressed thumbnail, client-resized before upload - shown in the app drawer, login screen (once cached on-device), and receipts
+  createdAt               DateTime          @default(now())
+
+  // Shown on receipts.
+  address                   String?
+  phone                     String?
+  receiptFooter             String?
+  // Checkout limits for the CASHIER role; other roles aren't limited.
+  cashierMaxDiscountPercent Int     @default(0)
+  cashierCanAddCustomItem   Boolean @default(false)
+  cashierCanRefund          Boolean @default(false)
+  cashierCanSellOnCredit    Boolean @default(false)
+
+  // Money and tax. A rate of 0 means no tax is charged.
+  currencySymbol    String  @default("")
+  taxName           String  @default("Tax")
+  taxRate           Decimal @default(0) @db.Decimal(5, 2)
+  taxInclusive      Boolean @default(true) // shelf prices already include the tax
+  cashRounding      Decimal @default(0) @db.Decimal(6, 2) // round totals to this step; 0 = no rounding
+  invoicePrefix     String  @default("")
+  nextInvoiceNumber Int     @default(1)
+
+  users            User[]
+  items            Item[]
+  inventory        Inventory[]
+  suppliers        Supplier[]
+  purchases        Purchase[]
+  orders           Order[]
+  sales            Sale[]
+  returns          SaleReturn[]
+  movements        StockMovement[]
+  customers        Customer[]
+  customerPayments CustomerPayment[]
+  shifts           Shift[]
+  expenses         Expense[]
+  auditLogs        AuditLog[]
+  serialNumbers    SerialNumber[]
+  purchaseOrders   PurchaseOrder[]
+  supplierPayments SupplierPayment[]
+  purchaseReturns  PurchaseReturn[]
+}
+
+model User {
+  // A role the owner made ("Senior cashier"). `role` stays the base role it is built on.
+  staffRoleId     String?
+  staffRole       StaffRole?    @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
+  // Optional two-step sign-in for the owner (and anyone else who turns it on).
+  mfaSecret       String?
+  mfaEnabledAt    DateTime?
+  id              String        @id @default(uuid())
+  email           String        @unique
+  password        String // bcrypt hash, never store plaintext
+  name            String
+  avatarBase64    String?       @db.Text // small compressed thumbnail, client-side resized before upload
+  role            Role          @default(CASHIER)
+  isActive        Boolean       @default(true) // deactivated staff can't log in, but their historical sales/orders stay intact
+  businessId      String
+  business        Business      @relation(fields: [businessId], references: [id])
+  createdAt       DateTime      @default(now())
+  emailVerifiedAt DateTime?
+  failedLogins    Int           @default(0)
+  lockedUntil     DateTime?
+  sessions        Session[]
+  codes           OneTimeCode[]
+
+  orders           Order[] // orders this user rang up as staff
+  returns          SaleReturn[]
+  movements        StockMovement[]
+  customerPayments CustomerPayment[]
+  shifts           Shift[]
+  expenses         Expense[]
+  auditLogs        AuditLog[]
+
+  @@index([businessId])
+}
+
+model Item {
+  // Other ways to sell this product: a box of 12, a dozen, a metre. Stock is always counted in the base unit.
+  units          ItemUnit[]
+  // A kit sold as one product. It has no stock of its own: selling it takes its parts out of stock.
+  isBundle       Boolean             @default(false)
+  components     BundleComponent[]   @relation("BundleParts")
+  usedInBundles  BundleComponent[]   @relation("UsedInBundles")
+  fractional     Boolean             @default(false) // a unit of the shop's own that can be sold in part
+  packName       String? // what it is bought in, e.g. "box"
+  packSize       Decimal?            @db.Decimal(12, 3) // how many units are in one of those
+  warrantyMonths Int?
+  id             String              @id @default(uuid())
+  name           String
+  category       String?
+  basePrice      Decimal             @db.Decimal(10, 2)
+  sku            String?
+  barcode        String?
+  description    String?
+  brand          String?
+  unit           String              @default("pc")
+  imageBase64    String?             @db.Text
+  costPrice      Decimal?            @db.Decimal(10, 2)
+  wholesalePrice Decimal?            @db.Decimal(10, 2)
+  extraBarcodes  String[]            @default([])
+  // A variant is an item of its own that points at the product it belongs to.
+  parentId       String?
+  parent         Item?               @relation("Variants", fields: [parentId], references: [id], onDelete: SetNull)
+  variants       Item[]              @relation("Variants")
+  variantName    String?
+  minStock       Decimal             @default(10) @db.Decimal(12, 3)
+  taxRate        Decimal?            @db.Decimal(5, 2) // null = the business rate
+  trackSerial    Boolean             @default(false)
+  archivedAt     DateTime?
+  // Made by "Add sample products", so they can be taken away without touching real ones.
+  isSample       Boolean             @default(false)
+  businessId     String
+  business       Business            @relation(fields: [businessId], references: [id])
+  inventory      Inventory[]
+  orderItems     OrderItem[]
+  movements      StockMovement[]
+  serialNumbers  SerialNumber[]
+  poLines        PurchaseOrderLine[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([businessId, sku])
+  @@unique([businessId, barcode])
+  @@index([businessId])
+}
+
+// Batch-tracked stock, matching the "Add New Inventory" screen:
+// Item, Purchase Price, Sales Price, Batch Number, Stock, Expire Date.
+model Inventory {
+  // Where this batch is kept (the shop floor, the back room, a shelf). Does not change what can be sold.
+  locationId    String?
+  location      StorageLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  branchId      String           @default("") // "" is the main shop
+  id            String           @id @default(uuid())
+  itemId        String
+  item          Item             @relation(fields: [itemId], references: [id])
+  batchNumber   String
+  purchasePrice Decimal          @db.Decimal(10, 2)
+  salesPrice    Decimal          @db.Decimal(10, 2)
+  stock         Decimal          @db.Decimal(12, 3)
+  expireDate    DateTime?
+  businessId    String
+  business      Business         @relation(fields: [businessId], references: [id])
+  createdAt     DateTime         @default(now())
+
+  purchaseItems PurchaseItem[]
+  movements     StockMovement[]
+
+  // Same item + same batch number = same batch. Restocking it should
+  // increment stock, not create a duplicate row - enforced at the DB
+  // level so a bug in application logic can never violate it.
+  @@unique([itemId, batchNumber, branchId])
+  @@index([businessId])
+  @@index([itemId])
+}
+
+model Supplier {
+  id         String            @id @default(uuid())
+  name       String
+  phone      String?
+  email      String?
+  address    String?
+  terms      String? // e.g. "30 days"
+  leadDays   Int?
+  termDays   Int? // how long we have to pay an invoice
+  note       String?
+  businessId String
+  business   Business          @relation(fields: [businessId], references: [id])
+  purchases  Purchase[]
+  orders     PurchaseOrder[]
+  payments   SupplierPayment[]
+  returns    PurchaseReturn[]
+  createdAt  DateTime          @default(now())
+
+  @@index([businessId])
+}
+
+// A restock event/invoice from a supplier. Each line item both records
+// history AND upserts the matching Inventory batch.
+model Purchase {
+  id              String         @id @default(uuid())
+  supplierId      String
+  supplier        Supplier       @relation(fields: [supplierId], references: [id])
+  businessId      String
+  business        Business       @relation(fields: [businessId], references: [id])
+  totalAmount     Decimal        @db.Decimal(10, 2) // includes tax
+  tax             Decimal        @default(0) @db.Decimal(10, 2)
+  // The supplier's own invoice.
+  invoiceNumber   String?
+  invoiceDate     DateTime?
+  note            String?
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  clientRef       String?
+  items           PurchaseItem[]
+  createdAt       DateTime       @default(now())
+
+  @@unique([businessId, clientRef])
+  @@index([businessId])
+}
+
+model PurchaseItem {
+  id          String    @id @default(uuid())
+  purchaseId  String
+  purchase    Purchase  @relation(fields: [purchaseId], references: [id])
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+  quantity    Decimal   @db.Decimal(12, 3)
+  unitCost    Decimal   @db.Decimal(10, 2)
+  damaged     Decimal   @default(0) @db.Decimal(12, 3) // arrived unusable: not stocked, not charged
+  createdAt   DateTime  @default(now())
+
+  @@index([purchaseId])
+}
+
+// The mutable cart, matching the sales screen: table, order type, staff,
+// line items, running total. Becomes immutable once checked out (see Sale).
+model Order {
+  approvalIds  String[]
+  exchangeOfId String? // the sale whose returned goods this one replaces
+  id           String      @id @default(uuid())
+  businessId   String
+  business     Business    @relation(fields: [businessId], references: [id])
+  clientRef    String? // set by the app so a retried sale isn't recorded twice
+  orderType    OrderType   @default(DINE_IN)
+  tableLabel   String? // free-text table identifier, matches the "Table" field on the sales screen
+  staffId      String?
+  staff        User?       @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  status       OrderStatus @default(OPEN)
+  customerId   String?
+  customer     Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  subtotal     Decimal     @default(0) @db.Decimal(10, 2)
+  discount     Decimal     @default(0) @db.Decimal(10, 2)
+  total        Decimal     @default(0) @db.Decimal(10, 2)
+  items        OrderItem[]
+  sale         Sale?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([businessId, clientRef])
+  @@index([businessId])
+  @@index([status])
+  @@index([customerId])
+}
+
+model OrderItem {
+  // Set when the line was sold in one of the product's other units (a box); quantity and price are per that unit.
+  unitName   String?
+  unitFactor Decimal      @default(1) @db.Decimal(12, 3)
+  id         String       @id @default(uuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id])
+  itemId     String? // null for a one-off custom item
+  item       Item?        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  name       String? // only set for custom items
+  quantity   Decimal      @db.Decimal(12, 3)
+  unitPrice  Decimal      @db.Decimal(10, 2) // snapshotted at add-to-cart time
+  discount   Decimal      @default(0) @db.Decimal(10, 2) // off this line
+  total      Decimal      @db.Decimal(10, 2) // after the line discount
+  taxRate    Decimal      @default(0) @db.Decimal(5, 2)
+  tax        Decimal      @default(0) @db.Decimal(10, 2)
+  unitCost   Decimal?     @db.Decimal(10, 2) // what the units sold had cost, for profit
+  serials    String[]     @default([])
+  returns    ReturnLine[]
+
+  @@index([orderId])
+}
+
+// The immutable record created once an Order is paid.
+model Sale {
+  shareToken     String?      @unique
+  branchId       String       @default("")
+  deviceName     String?
+  pointsEarned   Int          @default(0)
+  pointsRedeemed Int          @default(0)
+  shiftId        String?
+  id             String       @id @default(uuid())
+  orderId        String       @unique
+  order          Order        @relation(fields: [orderId], references: [id])
+  businessId     String
+  business       Business     @relation(fields: [businessId], references: [id])
+  subtotal       Decimal      @db.Decimal(10, 2)
+  discount       Decimal      @db.Decimal(10, 2)
+  total          Decimal      @db.Decimal(10, 2)
+  tax            Decimal      @default(0) @db.Decimal(10, 2)
+  taxInclusive   Boolean      @default(true)
+  rounding       Decimal      @default(0) @db.Decimal(10, 2)
+  invoiceNumber  String?
+  paidAmount     Decimal      @db.Decimal(10, 2)
+  balance        Decimal      @db.Decimal(10, 2)
+  payments       Payment[]
+  returns        SaleReturn[]
+  createdAt      DateTime     @default(now())
+
+  @@index([businessId])
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  saleId    String
+  sale      Sale          @relation(fields: [saleId], references: [id])
+  method    PaymentMethod
+  amount    Decimal       @db.Decimal(10, 2)
+  createdAt DateTime      @default(now())
+
+  @@index([saleId])
+}
+
+// Goods brought back against a sale, and the money given back for them.
+model SaleReturn {
+  id           String        @id @default(uuid())
+  businessId   String
+  business     Business      @relation(fields: [businessId], references: [id])
+  saleId       String
+  sale         Sale          @relation(fields: [saleId], references: [id])
+  clientRef    String
+  reason       String
+  refundMethod PaymentMethod
+  total        Decimal       @db.Decimal(10, 2)
+  userId       String?
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lines        ReturnLine[]
+  createdAt    DateTime      @default(now())
+
+  @@unique([saleId, clientRef])
+  @@index([businessId, createdAt])
+}
+
+model ReturnLine {
+  id          String     @id @default(uuid())
+  returnId    String
+  saleReturn  SaleReturn @relation(fields: [returnId], references: [id])
+  orderItemId String
+  orderItem   OrderItem  @relation(fields: [orderItemId], references: [id])
+  quantity    Decimal    @db.Decimal(12, 3)
+  amount      Decimal    @db.Decimal(10, 2)
+  restock     Boolean
+  // Where goods that did not go back on the shelf went: DAMAGED or SUPPLIER_RETURN.
+  disposition String?
+
+  @@index([returnId])
+}
+
+// The stock ledger: one row for every change to a batch.
+model StockMovement {
+  id          String       @id @default(uuid())
+  businessId  String
+  business    Business     @relation(fields: [businessId], references: [id])
+  itemId      String
+  item        Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  inventoryId String?
+  inventory   Inventory?   @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+  batchNumber String
+  type        MovementType
+  quantity    Decimal      @db.Decimal(12, 3) // positive adds stock, negative removes it
+  reason      String?
+  reference   String? // order or purchase that caused it
+  clientRef   String?
+  userId      String?
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+
+  @@unique([businessId, clientRef])
+  @@index([businessId, createdAt])
+  @@index([reference])
+}
+
+model Customer {
+  // From the till that made it, so a customer added offline and sent twice is made once.
+  clientRef      String?
+  groupId        String?
+  group          CustomerGroup?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  points         Int               @default(0)
+  receiptConsent Boolean           @default(false)
+  // The most they may owe, and how long they have to pay. Empty means no limit.
+  creditLimit    Decimal?          @db.Decimal(10, 2)
+  creditDays     Int?
+  id             String            @id @default(uuid())
+  businessId     String
+  business       Business          @relation(fields: [businessId], references: [id])
+  name           String
+  phone          String?
+  email          String?
+  note           String?
+  orders         Order[]
+  specialOrders  SpecialOrder[]
+  payments       CustomerPayment[]
+  createdAt      DateTime          @default(now())
+
+  @@unique([businessId, clientRef])
+  @@index([businessId])
+}
+
+// Money a customer paid off what they owe.
+model CustomerPayment {
+  id         String        @id @default(uuid())
+  businessId String
+  business   Business      @relation(fields: [businessId], references: [id])
+  customerId String
+  customer   Customer      @relation(fields: [customerId], references: [id])
+  amount     Decimal       @db.Decimal(10, 2)
+  method     PaymentMethod
+  note       String?
+  clientRef  String
+  userId     String?
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now())
+
+  @@unique([customerId, clientRef])
+  @@index([businessId, createdAt])
+}
+
+// One person's session at the till.
+model Shift {
+  id             String         @id @default(uuid())
+  businessId     String
+  business       Business       @relation(fields: [businessId], references: [id])
+  userId         String
+  user           User           @relation(fields: [userId], references: [id])
+  openKey        String?        @unique // the user id while open, so only one can be
+  openingCash    Decimal        @db.Decimal(10, 2)
+  expectedCash   Decimal?       @db.Decimal(10, 2)
+  countedCash    Decimal?       @db.Decimal(10, 2)
+  note           String?
+  // Card slips, transfers and the rest, added up and counted like the cash.
+  expectedCard   Decimal?       @db.Decimal(10, 2)
+  countedCard    Decimal?       @db.Decimal(10, 2)
+  expectedBank   Decimal?       @db.Decimal(10, 2)
+  countedBank    Decimal?       @db.Decimal(10, 2)
+  expectedOther  Decimal?       @db.Decimal(10, 2)
+  countedOther   Decimal?       @db.Decimal(10, 2)
+  // The manager who checked the closed shift.
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  // Why the drawer was over or short, picked from a short list when it is closed.
+  varianceReason String?
+  // Ids from the till that opened or closed it, so sending the same thing twice does nothing the second time.
+  openRef        String?
+  closeRef       String?
+  openedAt       DateTime       @default(now())
+  closedAt       DateTime?
+  movements      CashMovement[]
+
+  @@index([businessId, openedAt])
+}
+
+enum CashMovementType {
+  IN
+  OUT
+}
+
+model CashMovement {
+  id        String           @id @default(uuid())
+  shiftId   String
+  shift     Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  type      CashMovementType
+  amount    Decimal          @db.Decimal(10, 2)
+  reason    String
+  clientRef String
+  createdAt DateTime         @default(now())
+
+  @@unique([shiftId, clientRef])
+}
+
+model Expense {
+  attachmentBase64 String?
+  id               String        @id @default(uuid())
+  businessId       String
+  business         Business      @relation(fields: [businessId], references: [id])
+  amount           Decimal       @db.Decimal(10, 2)
+  category         String
+  payee            String?
+  note             String?
+  paymentMethod    PaymentMethod
+  fromDrawer       Boolean       @default(false)
+  date             DateTime
+  clientRef        String
+  userId           String?
+  user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt        DateTime      @default(now())
+
+  @@unique([businessId, clientRef])
+  @@index([businessId, date])
+}
+
+enum SerialStatus {
+  IN_STOCK
+  SOLD
+  REMOVED
+}
+
+// One individually tracked unit.
+model SerialNumber {
+  id          String       @id @default(uuid())
+  businessId  String
+  business    Business     @relation(fields: [businessId], references: [id])
+  itemId      String
+  item        Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  serial      String
+  status      SerialStatus @default(IN_STOCK)
+  orderItemId String?
+  createdAt   DateTime     @default(now())
+
+  @@unique([itemId, serial])
+  @@index([businessId, serial])
+}
+
+// Who did what. Rows are only ever added.
+model AuditLog {
+  deviceName String?
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id         String              @id @default(uuid())
+  businessId String
+  business   Business            @relation(fields: [businessId], references: [id])
+  number     Int
+  supplierId String
+  supplier   Supplier            @relation(fields: [supplierId], references: [id])
+  status     PurchaseOrderStatus @default(DRAFT)
+  note       String?
+  expectedAt DateTime?
+  lines      PurchaseOrderLine[]
+  receipts   Purchase[]
+  createdAt  DateTime            @default(now())
+
+  @@unique([businessId, number])
+  @@index([businessId, createdAt])
+}
+
+model PurchaseOrderLine {
+  id       String        @id @default(uuid())
+  orderId  String
+  order    PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId   String
+  item     Item          @relation(fields: [itemId], references: [id])
+  quantity Decimal       @db.Decimal(12, 3)
+  received Decimal       @default(0) @db.Decimal(12, 3)
+  unitCost Decimal       @db.Decimal(10, 2)
+
+  @@index([orderId])
+}
+
+model SupplierPayment {
+  id         String        @id @default(uuid())
+  businessId String
+  business   Business      @relation(fields: [businessId], references: [id])
+  supplierId String
+  supplier   Supplier      @relation(fields: [supplierId], references: [id])
+  amount     Decimal       @db.Decimal(10, 2)
+  method     PaymentMethod
+  note       String?
+  clientRef  String
+  createdAt  DateTime      @default(now())
+
+  @@unique([supplierId, clientRef])
+  @@index([businessId, createdAt])
+}
+
+// Goods sent back to a supplier: stock goes down, and so does what is owed.
+model PurchaseReturn {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  total      Decimal  @db.Decimal(10, 2)
+  reason     String
+  // What went back, as shown on the statement.
+  summary    String
+  clientRef  String
+  createdAt  DateTime @default(now())
+
+  @@unique([supplierId, clientRef])
+  @@index([businessId, createdAt])
+}
+
+model CustomerGroup {
+  id              String     @id @default(uuid())
+  businessId      String
+  business        Business   @relation(fields: [businessId], references: [id])
+  name            String
+  discountPercent Int        @default(0)
+  wholesale       Boolean    @default(false) // pays the wholesale price where one is set
+  customers       Customer[]
+
+  @@unique([businessId, name])
+}
+
+enum ApprovalType {
+  DISCOUNT
+  PRICE_OVERRIDE
+  CUSTOM_ITEM
+  CREDIT_SALE
+  REFUND
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  USED
+}
+
+// A cashier asking a manager to allow one thing they may not do themselves.
+model ApprovalRequest {
+  id            String         @id @default(uuid())
+  businessId    String
+  business      Business       @relation(fields: [businessId], references: [id])
+  requestedById String
+  requestedBy   String // name, kept for the record
+  type          ApprovalType
+  amount        Decimal        @db.Decimal(10, 2)
+  summary       String
+  status        ApprovalStatus @default(PENDING)
+  decidedBy     String?
+  decidedAt     DateTime?
+  createdAt     DateTime       @default(now())
+
+  @@index([businessId, status, createdAt])
+}
+
+model Branch {
+  transferCost Decimal  @default(0) @db.Decimal(10, 2) // what one trip to or from here costs
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id])
+  name         String
+  address      String?
+  createdAt    DateTime @default(now())
+
+  @@unique([businessId, name])
+}
+
+// A phone or computer that has signed in. The app makes up the id once.
+model Device {
+  id           String
+  businessId   String
+  business     Business  @relation(fields: [businessId], references: [id])
+  name         String
+  branchId     String    @default("")
+  lastUser     String?
+  revokedAt    DateTime?
+  // How far this device's clock is from the server's, in seconds (positive = ahead), when last seen.
+  clockSkewSec Int?
+  lastSeenAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  @@id([businessId, id])
+}
+
+enum TransferStatus {
+  SENT
+  RECEIVED
+  CANCELLED
+}
+
+model StockTransfer {
+  id           String              @id @default(uuid())
+  businessId   String
+  business     Business            @relation(fields: [businessId], references: [id])
+  fromBranchId String
+  toBranchId   String
+  status       TransferStatus      @default(SENT)
+  note         String?
+  sentBy       String
+  receivedBy   String?
+  clientRef    String
+  createdAt    DateTime            @default(now())
+  receivedAt   DateTime?
+  lines        StockTransferLine[]
+
+  @@unique([businessId, clientRef])
+}
+
+// The batch details travel with the goods.
+model StockTransferLine {
+  id            String        @id @default(uuid())
+  transferId    String
+  transfer      StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  itemId        String
+  itemName      String
+  sourceId      String // the batch it left
+  batchNumber   String
+  purchasePrice Decimal       @db.Decimal(10, 2)
+  salesPrice    Decimal       @db.Decimal(10, 2)
+  expireDate    DateTime?
+  quantity      Decimal       @db.Decimal(12, 3)
+  received      Decimal?      @db.Decimal(12, 3)
+}
+
+// Lets another program read the shop's products, stock and sales.
+model ApiKey {
+  id         String    @id @default(uuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id])
+  name       String
+  prefix     String
+  hash       String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+}
+
+enum SpecialOrderStatus {
+  OPEN // taken, nothing ordered yet
+  ORDERED // on order from a supplier
+  READY // waiting to be picked up
+  COLLECTED
+  CANCELLED
+}
+
+model SpecialOrder {
+  id         String                @id @default(uuid())
+  businessId String
+  business   Business              @relation(fields: [businessId], references: [id])
+  number     Int
+  customerId String
+  customer   Customer              @relation(fields: [customerId], references: [id])
+  status     SpecialOrderStatus    @default(OPEN)
+  expectedAt DateTime?
+  note       String?
+  // The sale it became.
+  orderId    String?
+  clientRef  String
+  userId     String?
+  lines      SpecialOrderLine[]
+  payments   SpecialOrderPayment[]
+  createdAt  DateTime              @default(now())
+
+  @@unique([businessId, clientRef])
+  @@unique([businessId, number])
+}
+
+model SpecialOrderLine {
+  id             String       @id @default(uuid())
+  specialOrderId String
+  specialOrder   SpecialOrder @relation(fields: [specialOrderId], references: [id], onDelete: Cascade)
+  itemId         String?
+  name           String
+  quantity       Decimal      @db.Decimal(10, 3)
+  unitPrice      Decimal      @db.Decimal(10, 2)
+
+  @@index([specialOrderId])
+}
+
+// A deposit taken, or given back when negative.
+model SpecialOrderPayment {
+  id             String        @id @default(uuid())
+  businessId     String
+  specialOrderId String
+  specialOrder   SpecialOrder  @relation(fields: [specialOrderId], references: [id], onDelete: Cascade)
+  amount         Decimal       @db.Decimal(10, 2)
+  method         PaymentMethod
+  userId         String?
+  clientRef      String
+  createdAt      DateTime      @default(now())
+
+  @@unique([specialOrderId, clientRef])
+  @@index([businessId, createdAt])
+}
+
+// ---- Licensing (V4): lifetime licence per business, paid by bank transfer ----
+
+enum LicenseOrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_SUBMITTED
+  VERIFIED
+  REJECTED // the submission was refused; the customer can submit again
+  CANCELLED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum LicenseStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  FINANCE
+  SUPPORT
+}
+
+model LicensePlan {
+  id          String         @id @default(uuid())
+  code        String         @unique
+  name        String
+  amount      Decimal        @db.Decimal(12, 2)
+  currency    String         @default("LKR")
+  maxDevices  Int
+  maxUsers    Int
+  maxBranches Int
+  active      Boolean        @default(true)
+  orders      LicenseOrder[]
+  licenses    License[]
+  createdAt   DateTime       @default(now())
+}
+
+model LicenseOrder {
+  id          String              @id @default(uuid())
+  businessId  String
+  business    Business            @relation(fields: [businessId], references: [id])
+  planId      String
+  plan        LicensePlan         @relation(fields: [planId], references: [id])
+  // What the customer writes on the bank transfer.
+  reference   String              @unique
+  amount      Decimal             @db.Decimal(12, 2)
+  currency    String
+  status      LicenseOrderStatus  @default(PENDING_PAYMENT)
+  userId      String?
+  submissions PaymentSubmission[]
+  license     License?
+  createdAt   DateTime            @default(now())
+
+  @@index([businessId])
+}
+
+model PaymentSubmission {
+  id            String           @id @default(uuid())
+  orderId       String
+  order         LicenseOrder     @relation(fields: [orderId], references: [id])
+  transferDate  DateTime
+  amount        Decimal          @db.Decimal(12, 2)
+  bankReference String
+  // A picture of the slip. Never proof of funds on its own.
+  receiptBase64 String?
+  status        SubmissionStatus @default(SUBMITTED)
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  reason        String?
+  createdAt     DateTime         @default(now())
+
+  @@index([orderId])
+  @@index([bankReference])
+}
+
+model License {
+  id         String         @id @default(uuid())
+  businessId String         @unique
+  business   Business       @relation(fields: [businessId], references: [id])
+  planId     String
+  plan       LicensePlan    @relation(fields: [planId], references: [id])
+  orderId    String         @unique
+  order      LicenseOrder   @relation(fields: [orderId], references: [id])
+  status     LicenseStatus  @default(ACTIVE)
+  reason     String?
+  issuedAt   DateTime       @default(now())
+  events     LicenseEvent[]
+}
+
+model LicenseEvent {
+  id        String   @id @default(uuid())
+  licenseId String
+  license   License  @relation(fields: [licenseId], references: [id])
+  type      String
+  actor     String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([licenseId])
+}
+
+model AdminUser {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         AdminRole
+  // Required for every admin; sign-in is refused without it.
+  mfaSecret    String
+  isActive     Boolean   @default(true)
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model AdminAudit {
+  id         String   @id @default(uuid())
+  adminId    String?
+  adminEmail String
+  action     String
+  target     String?
+  detail     String?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// One sign-in on one device. The refresh token is swapped for a new one each use;
+// the one before is kept only to spot a copy being replayed.
+model Session {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id])
+  businessId   String
+  refreshHash  String
+  previousHash String?
+  deviceId     String?
+  deviceName   String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+
+  @@index([userId])
+}
+
+// A six-digit code sent by email, to check an address or reset a password.
+model OneTimeCode {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  purpose   String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose])
+}
+
+// A line the owner adds to the opening or closing checklist.
+model ChecklistItem {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id])
+  text       String
+  phase      String // OPEN or CLOSE
+  createdAt  DateTime @default(now())
+
+  @@index([businessId])
+}
+
+model BundleComponent {
+  id       String  @id @default(uuid())
+  bundleId String
+  bundle   Item    @relation("BundleParts", fields: [bundleId], references: [id], onDelete: Cascade)
+  itemId   String
+  item     Item    @relation("UsedInBundles", fields: [itemId], references: [id])
+  quantity Decimal @db.Decimal(12, 3)
+
+  @@unique([bundleId, itemId])
+  @@index([itemId])
+}
+
+// Someone asking ShopPilot for help: a payment, an activation, a lost device, anything.
+model SupportRequest {
+  id         String   @id @default(uuid())
+  businessId String?
+  email      String
+  name       String?
+  category   String // PAYMENT, ACTIVATION, ACCOUNT, PRODUCT or OTHER
+  message    String
+  status     String   @default("OPEN") // OPEN, IN_PROGRESS or CLOSED
+  note       String?
+  handledBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// Money given back for a licence. ShopPilot does not move the money: this is the record of it.
+model LicenseRefund {
+  id         String   @id @default(uuid())
+  orderId    String
+  businessId String
+  amount     Decimal  @db.Decimal(12, 2)
+  currency   String
+  reason     String
+  reference  String? // the bank reference of the refund
+  adminEmail String
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model ItemUnit {
+  id     String   @id @default(uuid())
+  itemId String
+  item   Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  name   String
+  // How many base units one of these holds.
+  factor Decimal  @db.Decimal(12, 3)
+  // What one of these costs; empty means the base price times the factor.
+  price  Decimal? @db.Decimal(10, 2)
+
+  @@unique([itemId, name])
+}
+
+// A role the owner defines: a name, the kind of access it is built on, and what it may do without asking.
+model StaffRole {
+  id                 String   @id @default(uuid())
+  businessId         String
+  business           Business @relation(fields: [businessId], references: [id])
+  name               String
+  baseRole           Role
+  // These limits apply to roles built on CASHIER; other bases are not limited.
+  maxDiscountPercent Int      @default(0)
+  canRefund          Boolean  @default(false)
+  canSellOnCredit    Boolean  @default(false)
+  canAddCustomItem   Boolean  @default(false)
+  canOverridePrice   Boolean  @default(false)
+  users              User[]
+  createdAt          DateTime @default(now())
+
+  @@unique([businessId, name])
+}
+
+// A named place stock is kept, within one shop.
+model StorageLocation {
+  id         String      @id @default(uuid())
+  businessId String
+  business   Business    @relation(fields: [businessId], references: [id])
+  branchId   String      @default("")
+  name       String
+  batches    Inventory[]
+  createdAt  DateTime    @default(now())
+
+  @@unique([businessId, branchId, name])
+}

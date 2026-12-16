@@ -1,0 +1,47 @@
+name: xpertpos
+description: ShopPilot retail management app
+publish_to: 'none'
+version: 0.3.0
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  file_selector_platform_interface: ^2.7.0
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  provider: ^6.1.2
+  flutter_secure_storage: ^9.2.2
+  intl: ^0.19.0
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  connectivity_plus: ^6.1.0
+  uuid: ^4.5.1
+  crypto: ^3.0.5
+  image_picker: ^1.1.2
+  mobile_scanner: ^7.5.1
+  lucide_icons_flutter: ^4.0.5
+  sqflite_common_ffi: ^2.4.8
+
+# The local database is encrypted. This is SQLite3MultipleCiphers, which the build downloads as a
+# ready-made library (checked against a fixed hash) for Windows and Android.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

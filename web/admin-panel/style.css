@@ -1,0 +1,66 @@
+:root {
+  --primary: #145a4a; --primary-dark: #0f473a; --primary-soft: #e3efea;
+  --bg: #f7f7f2; --surface: #fff; --ink: #18211f; --muted: #4a5753; --line: #e2e2d8;
+  --accent: #f08a3c; --ok: #267a4b; --bad: #b42318; --warn: #b45309;
+  font-family: Inter, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+h1 { font-size: 22px; margin: 0 0 16px; }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+a { color: var(--primary); }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+nav { background: var(--surface); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+nav .brand { font-weight: 700; font-size: 17px; color: var(--primary); padding: 4px 12px 16px; }
+nav button { text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: var(--ink); min-height: 44px; }
+nav button[aria-current="page"] { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+nav .who { margin-top: auto; padding: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+main { padding: 24px; max-width: 1100px; width: 100%; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.stat { font-size: 30px; font-weight: 700; }
+.stat-label { color: var(--muted); font-size: 13px; }
+
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #fbfbf8; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.empty { color: var(--muted); padding: 24px; text-align: center; }
+
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-dark); }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row.spread { justify-content: space-between; }
+
+.pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+.pill.ok { color: var(--ok); } .pill.bad { color: var(--bad); } .pill.warn { color: var(--warn); } .pill.mute { color: var(--muted); }
+
+label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+input, select, textarea { width: 100%; border: 1px solid #c9c9bd; border-radius: 8px; padding: 10px 12px; background: #fff; min-height: 44px; }
+.error { color: var(--bad); margin: 8px 0; }
+.note { color: var(--muted); font-size: 13px; }
+
+.login { max-width: 380px; margin: 10vh auto; padding: 0 16px; }
+.login h1 { color: var(--primary); }
+
+dialog { border: 0; border-radius: 12px; padding: 20px; max-width: 480px; width: calc(100% - 32px); box-shadow: 0 10px 40px rgba(0, 0, 0, .25); }
+dialog::backdrop { background: rgba(24, 33, 31, .45); }
+dialog img { max-width: 100%; border-radius: 8px; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; color: var(--ink); font-size: 14px; }
+.check input { width: auto; min-height: 0; margin-top: 3px; }
+
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+  nav .brand, nav .who { display: none; }
+  main { padding: 16px; }
+}

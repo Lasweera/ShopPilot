@@ -1,0 +1,26 @@
+# Secrets and local settings: never commit these
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+local.properties
+**/test/.pg_*
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.dart_tool/
+.flutter-plugins-dependencies
+.gradle/
+.cxx/
+*.log
+
+# Editors and operating system
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
